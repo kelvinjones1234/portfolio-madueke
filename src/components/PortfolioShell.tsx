@@ -1,0 +1,278 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { PROJECTS, type ProjectId } from "@/data/portfolio";
+import { AboutBook } from "@/components/AboutBook";
+import { ContactPopover, type ContactView } from "@/components/ContactPopover";
+import { FolderCabinet, type FolderCabinetHandle } from "@/components/FolderCabinet";
+import { HeroBackdrop } from "@/components/HeroBackdrop";
+
+const COUNT = PROJECTS.length;
+
+function subscribeReducedMotion(onChange: () => void) {
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+function getReducedMotionSnapshot() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function getReducedMotionServerSnapshot() {
+  return false;
+}
+
+export function PortfolioShell() {
+  const [viewport, setViewport] = useState<{ w: number; h: number } | null>(null);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [prevActiveIndex, setPrevActiveIndex] = useState<number | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [bookOpen, setBookOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
+  const [contactView, setContactView] = useState<ContactView>("main");
+  const [introStarted, setIntroStarted] = useState(false);
+  const [booted, setBooted] = useState(false);
+  const [peekingVisible, setPeekingVisible] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
+  const [flashedKey, setFlashedKey] = useState<string | null>(null);
+
+  const reduceMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot
+  );
+
+  const cabinetRef = useRef<FolderCabinetHandle | null>(null);
+  const flashTimerRef = useRef<number>(0);
+
+  const flashKey = useCallback((key: string) => {
+    window.clearTimeout(flashTimerRef.current);
+    setFlashedKey(key);
+    flashTimerRef.current = window.setTimeout(() => setFlashedKey(null), 160);
+  }, []);
+
+  const openProject = useCallback(
+    (idx: number) => {
+      setContactOpen(false);
+      setAboutOpen(false);
+      setHoveredIndex(null);
+      setPrevActiveIndex(activeIndex);
+      setActiveIndex(idx);
+      if (activeIndex !== null) {
+        cabinetRef.current?.resetScroll(idx);
+      }
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    },
+    [activeIndex]
+  );
+
+  const closeProject = useCallback(() => {
+    setPrevActiveIndex(activeIndex);
+    setActiveIndex(null);
+    setHoveredIndex(null);
+  }, [activeIndex]);
+
+  const openProjectById = useCallback(
+    (projectId: ProjectId) => {
+      const idx = PROJECTS.findIndex((p) => p.id === projectId);
+      if (idx !== -1) openProject(idx);
+    },
+    [openProject]
+  );
+
+  const openContact = useCallback((view: ContactView = "main") => {
+    setContactView(view);
+    setContactOpen(true);
+  }, []);
+
+  const closeContact = useCallback(() => {
+    setContactOpen(false);
+  }, []);
+
+  const openAbout = useCallback(() => {
+    setContactOpen(false);
+    setBookOpen(false);
+    setAboutOpen(true);
+  }, []);
+
+  const closeAbout = useCallback(() => {
+    setAboutOpen(false);
+    window.setTimeout(() => setBookOpen(false), 450);
+  }, []);
+
+  const resetHome = useCallback(() => {
+    setPrevActiveIndex(activeIndex);
+    setActiveIndex(null);
+    setHoveredIndex(null);
+    setAboutOpen(false);
+    setBookOpen(false);
+    setContactOpen(false);
+  }, [activeIndex]);
+
+  // Viewport ResizeObserver + intro choreography
+  useEffect(() => {
+    const measure = () => {
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
+    };
+    measure();
+
+    let resizeRaf = 0;
+    let clearResizeTimer = 0;
+    const ro = new ResizeObserver(() => {
+      window.cancelAnimationFrame(resizeRaf);
+      resizeRaf = window.requestAnimationFrame(() => {
+        setIsResizing(true);
+        measure();
+        window.clearTimeout(clearResizeTimer);
+        clearResizeTimer = window.setTimeout(() => setIsResizing(false), 120);
+      });
+    });
+    ro.observe(document.body);
+
+    let raf1 = 0;
+    let raf2 = 0;
+    let bootTimer = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setIntroStarted(true);
+        setPeekingVisible(true);
+        bootTimer = window.setTimeout(() => setBooted(true), 1400);
+      });
+    });
+
+    return () => {
+      ro.disconnect();
+      window.cancelAnimationFrame(resizeRaf);
+      window.clearTimeout(clearResizeTimer);
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+      window.clearTimeout(bootTimer);
+      window.clearTimeout(flashTimerRef.current);
+    };
+  }, []);
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const activeEl = document.activeElement;
+      const tag = activeEl ? activeEl.tagName : "";
+      if (tag === "INPUT" || tag === "TEXTAREA") {
+        if (e.key === "Escape" && activeEl instanceof HTMLElement) {
+          activeEl.blur();
+        }
+        return;
+      }
+
+      if (e.key === "Escape") {
+        if (contactOpen) closeContact();
+        else if (aboutOpen) closeAbout();
+        else if (activeIndex !== null) closeProject();
+        return;
+      }
+
+      if (aboutOpen || contactOpen) return;
+
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        flashKey("ArrowDown");
+        openProject(activeIndex === null ? 0 : (activeIndex + 1) % COUNT);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        flashKey("ArrowUp");
+        openProject(activeIndex === null ? COUNT - 1 : (activeIndex - 1 + COUNT) % COUNT);
+      } else if (e.key === "ArrowRight" && activeIndex !== null) {
+        e.preventDefault();
+        flashKey("ArrowRight");
+        cabinetRef.current?.stepGallery(1);
+      } else if (e.key === "ArrowLeft" && activeIndex !== null) {
+        e.preventDefault();
+        flashKey("ArrowLeft");
+        cabinetRef.current?.stepGallery(-1);
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [
+    activeIndex,
+    aboutOpen,
+    contactOpen,
+    closeAbout,
+    closeContact,
+    closeProject,
+    flashKey,
+    openProject,
+  ]);
+
+  const handleKeyClusterClick = useCallback(
+    (key: "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight") => {
+      flashKey(key);
+      if (key === "ArrowLeft") cabinetRef.current?.stepGallery(-1);
+      else if (key === "ArrowRight") cabinetRef.current?.stepGallery(1);
+      else if (key === "ArrowUp" && activeIndex !== null) {
+        openProject((activeIndex - 1 + COUNT) % COUNT);
+      } else if (key === "ArrowDown" && activeIndex !== null) {
+        openProject((activeIndex + 1) % COUNT);
+      }
+    },
+    [activeIndex, flashKey, openProject]
+  );
+
+  const isFolderOpen = activeIndex !== null;
+  const peekingTopPx =
+    viewport && viewport.w > 768 ? Math.round(viewport.h * 0.5) + 12 : null;
+
+  return (
+    <>
+      <HeroBackdrop
+        isDimmed={isFolderOpen}
+        isContactOpen={contactOpen}
+        peekingTopPx={peekingTopPx}
+        peekingVisible={peekingVisible}
+        reduceMotion={reduceMotion}
+        onHomeReset={resetHome}
+        onOpenContact={() => (contactOpen ? closeContact() : openContact("main"))}
+        onOpenAbout={openAbout}
+        onOpenSelectedWork={() => openProject(0)}
+      />
+
+      <FolderCabinet
+        ref={cabinetRef}
+        viewport={viewport}
+        activeIndex={activeIndex}
+        prevActiveIndex={prevActiveIndex}
+        hoveredIndex={hoveredIndex}
+        introStarted={introStarted}
+        booted={booted}
+        isResizing={isResizing}
+        reduceMotion={reduceMotion}
+        flashedKey={flashedKey}
+        onOpenProject={openProject}
+        onCloseProject={closeProject}
+        onHoverProject={setHoveredIndex}
+        onKeyClusterClick={handleKeyClusterClick}
+      />
+
+      <AboutBook
+        isOpen={aboutOpen}
+        bookOpen={bookOpen}
+        reduceMotion={reduceMotion}
+        onOpenBook={() => setBookOpen(true)}
+        onClose={closeAbout}
+        onBookIntro={() => openContact("slots")}
+        onOpenProjectById={openProjectById}
+      />
+
+      <ContactPopover
+        isOpen={contactOpen}
+        view={contactView}
+        onViewChange={setContactView}
+        onClose={closeContact}
+      />
+    </>
+  );
+}
