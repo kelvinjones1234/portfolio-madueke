@@ -14,6 +14,7 @@ interface HeroBackdropProps {
   onOpenContact: () => void;
   onOpenAbout: () => void;
   onOpenSelectedWork: () => void;
+  onHeroBottomChange?: (bottomPx: number) => void;
 }
 
 export function HeroBackdrop({
@@ -26,10 +27,44 @@ export function HeroBackdrop({
   onOpenContact,
   onOpenAbout,
   onOpenSelectedWork,
+  onHeroBottomChange,
 }: HeroBackdropProps) {
   const [clockLabel, setClockLabel] = useState<string>(`--:-- ${BRAND.city}`);
+  const backdropRef = useRef<HTMLDivElement | null>(null);
   const muralWrapRef = useRef<HTMLElement | null>(null);
+  const subHeroRef = useRef<HTMLElement | null>(null);
   const desktopBlobsRef = useRef<SVGGElement | null>(null);
+  const lastHeroBottomRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!onHeroBottomChange) return;
+    const subHero = subHeroRef.current;
+    const backdrop = backdropRef.current;
+    if (!subHero || !backdrop) return;
+
+    const measure = () => {
+      const bottom = Math.round(subHero.offsetTop + subHero.offsetHeight);
+      if (bottom > 0 && lastHeroBottomRef.current !== bottom) {
+        lastHeroBottomRef.current = bottom;
+        onHeroBottomChange(bottom);
+      }
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(backdrop);
+    ro.observe(subHero);
+
+    let cancelled = false;
+    document.fonts?.ready.then(() => {
+      if (!cancelled) measure();
+    });
+
+    return () => {
+      cancelled = true;
+      ro.disconnect();
+    };
+  }, [onHeroBottomChange]);
 
   useEffect(() => {
     const syncClock = () => {
@@ -63,7 +98,7 @@ export function HeroBackdrop({
 
   return (
     <>
-      <div className={`home-backdrop${isDimmed ? " is-dimmed" : ""}`}>
+      <div ref={backdropRef} className={`home-backdrop${isDimmed ? " is-dimmed" : ""}`}>
         <header className="top-nav reveal-down" style={{ animationDelay: "100ms" }}>
           <button
             type="button"
@@ -237,7 +272,11 @@ export function HeroBackdrop({
           </svg>
         </section>
 
-        <section className="sub-hero-row reveal-up" style={{ animationDelay: "360ms" }}>
+        <section
+          ref={subHeroRef}
+          className="sub-hero-row reveal-up"
+          style={{ animationDelay: "360ms" }}
+        >
           <div className="col-work">
             <button
               type="button"

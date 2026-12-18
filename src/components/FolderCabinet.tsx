@@ -29,6 +29,7 @@ interface FolderCabinetProps {
   isResizing: boolean;
   reduceMotion: boolean;
   flashedKey: string | null;
+  closedStartMinY: number | null;
   onOpenProject: (index: number) => void;
   onCloseProject: () => void;
   onHoverProject: (index: number | null) => void;
@@ -1709,6 +1710,7 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
       isResizing,
       reduceMotion,
       flashedKey,
+      closedStartMinY,
       onOpenProject,
       onCloseProject,
       onHoverProject,
@@ -1820,6 +1822,7 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
           viewportHeight: viewport.h,
           desktop,
           introStarted,
+          closedStartMinY,
         });
         const prevTf = computeFolderTransform({
           index: i,
@@ -1829,10 +1832,11 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
           viewportHeight: viewport.h,
           desktop,
           introStarted: true,
+          closedStartMinY,
         });
         return { project, tab, svg, tf, prevY: prevTf.y, desktop };
       });
-    }, [viewport, activeIndex, prevActiveIndex, hoveredIndex, introStarted, count]);
+    }, [viewport, activeIndex, prevActiveIndex, hoveredIndex, introStarted, closedStartMinY, count]);
 
     return (
       <>
@@ -1848,10 +1852,10 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
             let transitionDelay = "0ms";
             if (m && !reduceMotion && !isResizing) {
               if (!booted) {
-                transitionDelay = `${250 + i * 90}ms`;
+                transitionDelay = `${220 + i * 75}ms`;
               } else if (!isHovered) {
                 const goingUp = m.tf.y < m.prevY;
-                transitionDelay = `${(goingUp ? i : count - 1 - i) * 28}ms`;
+                transitionDelay = `${(goingUp ? i : count - 1 - i) * 22}ms`;
               }
             }
 
@@ -1861,9 +1865,9 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
 
             const fillColor = isActive ? "#2B2C33" : project.bg;
             const strokeColor = isActive
-              ? "#4D4E58"
-              : hoveredTop
-                ? "#5B5C67"
+              ? "#666875"
+              : hoveredTop || isHovered
+                ? "#737583"
                 : project.bd;
 
             return (
@@ -1876,7 +1880,7 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
                   zIndex: (i + 1) * 10,
                   transform: m
                     ? m.tf.transform
-                    : "translate3d(0, 110vh, 0) perspective(950px) rotateX(-18deg)",
+                    : "translate3d(0, 110vh, 0) perspective(1200px) rotateX(-15deg)",
                   transitionDelay,
                 }}
               >
@@ -1925,8 +1929,12 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
                       : undefined
                   }
                   aria-label={`Open ${project.name} case study`}
+                  aria-expanded={isActive}
                 >
-                  {project.name}
+                  <span className="folder-tab-index mono tnum" aria-hidden="true">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="folder-tab-name">{project.name}</span>
                 </button>
 
                 <div

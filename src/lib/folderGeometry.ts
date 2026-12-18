@@ -104,17 +104,25 @@ export function computeTabGeometries(
     const leftBound = Math.max(40, Math.round(viewportWidth * 0.032));
     const rightBound = viewportWidth - 78;
     const usable = Math.max(540, rightBound - leftBound);
-    const step = usable / (count + 0.32);
-    const tabW = Math.round(step * 1.32);
-    return Array.from({ length: count }, (_, i) => ({
-      left: Math.round(leftBound + i * step),
-      width: tabW,
-    }));
+    const totalWeight = mobileTabWidths.reduce((sum, w) => sum + w, 0);
+    const overlapRatio = 0.16;
+    const scale = usable / (totalWeight * (1 + overlapRatio / Math.max(1, count)));
+
+    let cursor = leftBound;
+    return mobileTabWidths.map((w) => {
+      const step = w * scale;
+      const overlap = Math.min(26, Math.round(step * overlapRatio));
+      const left = Math.round(cursor);
+      const width = Math.round(step + overlap);
+      cursor += step;
+      return { left, width };
+    });
   }
 
+  const maxMobileW = Math.max(120, viewportWidth - 72);
   return mobileTabWidths.map((mobileTabW) => ({
     left: 56,
-    width: mobileTabW + 14,
+    width: Math.min(maxMobileW, mobileTabW + 34),
   }));
 }
 
@@ -129,12 +137,21 @@ export function computeFolderTransform(params: {
   viewportHeight: number;
   desktop: boolean;
   introStarted: boolean;
+  closedStartMinY?: number | null;
 }): FolderTransformResult {
-  const { index, count, activeIndex, hoveredIndex, viewportHeight, desktop, introStarted } =
-    params;
+  const {
+    index,
+    count,
+    activeIndex,
+    hoveredIndex,
+    viewportHeight,
+    desktop,
+    introStarted,
+    closedStartMinY,
+  } = params;
 
   const tabH = desktop ? 48 : 44;
-  const perspective = desktop ? 950 : 680;
+  const perspective = desktop ? 1200 : 820;
   const isOpen = activeIndex !== null;
   const isActive = activeIndex === index;
   const isHovered = hoveredIndex === index && !isActive;
@@ -143,14 +160,24 @@ export function computeFolderTransform(params: {
   let tilt = 0;
 
   if (!isOpen) {
-    const s = desktop ? 0.5 : 0.49;
-    const e = desktop ? 0.91 : 0.9;
-    y = Math.round(viewportHeight * (s + index * ((e - s) / Math.max(1, count - 1))));
+    const defaultStartY = Math.round(viewportHeight * (desktop ? 0.5 : 0.49));
+    const startY =
+      !desktop && closedStartMinY != null
+        ? Math.max(defaultStartY, closedStartMinY)
+        : defaultStartY;
+    const defaultEndY = Math.round(viewportHeight * (desktop ? 0.91 : 0.9));
+    const maxMobileEndY = Math.max(defaultEndY, viewportHeight - 48);
+    const endY =
+      !desktop && startY > defaultStartY
+        ? Math.min(maxMobileEndY, Math.max(defaultEndY, startY + (count - 1) * 34))
+        : defaultEndY;
+    const step = (endY - startY) / Math.max(1, count - 1);
+    y = Math.round(startY + index * step);
     if (isHovered) {
       y -= 10;
-      tilt = desktop ? -11 : -15;
+      tilt = desktop ? -9 : -12;
     } else {
-      tilt = desktop ? -18 : -24;
+      tilt = desktop ? -15 : -20;
     }
   } else if (desktop) {
     if (index <= activeIndex) {

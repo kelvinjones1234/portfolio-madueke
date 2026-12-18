@@ -159,12 +159,12 @@ a {
 
 @keyframes frameIn {
   from {
-    opacity: 0.25;
-    transform: translateX(36px) scale(0.985);
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
   }
   to {
     opacity: 1;
-    transform: none;
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -346,6 +346,7 @@ a {
   display: block;
   width: 100%;
   height: auto;
+  max-height: 28dvh;
 }
 
 @media (min-width: 769px) {
@@ -382,6 +383,19 @@ a {
   gap: 10px;
   position: relative;
   z-index: 20;
+}
+
+@media (max-width: 768px) and (max-height: 700px) {
+  .top-nav {
+    height: 48px;
+  }
+  .sub-hero-row {
+    padding: 10px var(--gutter) 8px;
+  }
+  .hero-bio {
+    font-size: 15px;
+    line-height: 1.45;
+  }
 }
 
 .selected-work-btn {
@@ -508,15 +522,16 @@ a {
   width: 100%;
   height: 100dvh;
   pointer-events: none;
-  transform-origin: center top;
+  transform-origin: 50% 0%;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  transition: transform 780ms var(--ease-out);
+  transition: transform 640ms cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform;
+  contain: layout style;
 }
 
 .folder-sheet.is-hovered {
-  transition-duration: 320ms !important;
+  transition-duration: 280ms !important;
   transition-delay: 0ms !important;
 }
 
@@ -527,7 +542,8 @@ a {
   height: 100%;
   pointer-events: none;
   display: block;
-  filter: drop-shadow(-3px -1px 5px rgba(0, 0, 0, 0.48));
+  transform: translateZ(0);
+  filter: drop-shadow(-2px -1px 4px rgba(0, 0, 0, 0.38));
 }
 
 .diecut-svg-layer svg {
@@ -544,7 +560,7 @@ a {
 .fs {
   fill: none;
   stroke: var(--stroke);
-  stroke-width: 1;
+  stroke-width: 1.25;
   transition: stroke 400ms ease;
 }
 
@@ -556,11 +572,12 @@ a {
   cursor: pointer;
   display: flex;
   align-items: center;
-  padding-left: 34px;
-  font-size: clamp(18px, 1.85vw, 22px);
+  gap: 8px;
+  padding: 0 20px 0 26px;
+  font-size: clamp(16px, 1.65vw, 21px);
   font-weight: var(--font-medium);
   letter-spacing: -0.025em;
-  color: var(--color-text-secondary);
+  color: #C4C2BF;
   white-space: nowrap;
   overflow: hidden;
   text-align: left;
@@ -568,24 +585,84 @@ a {
   transition: color var(--transition-fast);
 }
 
-@media (max-width: 768px) {
+.folder-tab-index {
+  flex: 0 0 auto;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--color-text-secondary);
+  letter-spacing: 0.02em;
+  transition: color var(--transition-fast);
+}
+
+.folder-tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cabinet-layer.is-home .folder-tab-hit {
+  color: var(--color-text-primary);
+}
+
+@media (max-width: 960px) and (min-width: 769px) {
   .folder-tab-hit {
-    font-size: 18px;
-    padding-left: 30px;
+    font-size: 15px;
+    gap: 6px;
+    padding: 0 16px 0 24px;
   }
 }
 
-.folder-tab-hit.is-italic {
+@media (max-width: 768px) {
+  .folder-tab-hit {
+    font-size: 18px;
+    gap: 8px;
+    padding: 0 18px 0 24px;
+  }
+}
+
+.folder-tab-hit.is-italic .folder-tab-name {
   font-style: italic;
 }
 
+.folder-sheet:not(.is-active):hover .folder-tab-hit,
+.folder-sheet:not(.is-active).is-hovered .folder-tab-hit,
 .folder-sheet:not(.is-active) .folder-tab-hit:hover {
   color: var(--color-text-primary);
 }
 
+.folder-sheet:not(.is-active):hover .folder-tab-index,
+.folder-sheet:not(.is-active).is-hovered .folder-tab-index,
+.folder-sheet:not(.is-active) .folder-tab-hit:hover .folder-tab-index {
+  color: var(--color-terracotta);
+}
+
 .folder-sheet.is-active .folder-tab-hit {
   color: var(--color-text-primary);
+  font-weight: var(--font-semibold);
   cursor: default;
+}
+
+.folder-sheet.is-active .folder-tab-index {
+  color: var(--color-terracotta);
+}
+
+.folder-sheet.is-active .folder-tab-hit::after {
+  content: '';
+  position: absolute;
+  left: 26px;
+  right: 20px;
+  bottom: 7px;
+  height: 2px;
+  border-radius: 2px;
+  background-color: var(--color-terracotta);
+}
+
+@media (max-width: 768px) {
+  .folder-sheet.is-active .folder-tab-hit::after {
+    left: 24px;
+    right: 18px;
+    bottom: 6px;
+  }
 }
 
 .folder-body {
@@ -598,7 +675,6 @@ a {
   flex-direction: column;
   overflow: hidden;
   z-index: 4;
-  transition: height 550ms var(--ease-out);
 }
 
 .folder-sheet.is-active .folder-body {
@@ -666,8 +742,8 @@ a {
 }
 
 .folder-sheet.is-active .gallery-frame {
-  animation: frameIn 560ms var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 60ms + 180ms);
+  animation: frameIn 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 45ms + 160ms);
 }
 
 .frame-wide {
@@ -804,8 +880,11 @@ a {
    PROJECT INFO PANEL
    ========================================================================== */
 .work-scope h3 {
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: var(--font-regular);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--color-text-secondary);
   margin-bottom: 10px;
 }
@@ -845,6 +924,10 @@ a {
 }
 
 .pill-row h3:first-child {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--color-text-secondary);
 }
 

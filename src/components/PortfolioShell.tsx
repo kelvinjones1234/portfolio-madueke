@@ -37,6 +37,7 @@ export function PortfolioShell() {
   const [peekingVisible, setPeekingVisible] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [flashedKey, setFlashedKey] = useState<string | null>(null);
+  const [heroBottomPx, setHeroBottomPx] = useState<number | null>(null);
 
   const reduceMotion = useSyncExternalStore(
     subscribeReducedMotion,
@@ -46,6 +47,16 @@ export function PortfolioShell() {
 
   const cabinetRef = useRef<FolderCabinetHandle | null>(null);
   const flashTimerRef = useRef<number>(0);
+  const hoverLockUntilRef = useRef<number>(0);
+
+  const lockHoverBriefly = useCallback(() => {
+    hoverLockUntilRef.current = performance.now() + 650;
+  }, []);
+
+  const handleHoverProject = useCallback((idx: number | null) => {
+    if (idx !== null && performance.now() < hoverLockUntilRef.current) return;
+    setHoveredIndex(idx);
+  }, []);
 
   const flashKey = useCallback((key: string) => {
     window.clearTimeout(flashTimerRef.current);
@@ -55,6 +66,7 @@ export function PortfolioShell() {
 
   const openProject = useCallback(
     (idx: number) => {
+      lockHoverBriefly();
       setContactOpen(false);
       setAboutOpen(false);
       setHoveredIndex(null);
@@ -67,14 +79,15 @@ export function PortfolioShell() {
         document.activeElement.blur();
       }
     },
-    [activeIndex]
+    [activeIndex, lockHoverBriefly]
   );
 
   const closeProject = useCallback(() => {
+    lockHoverBriefly();
     setPrevActiveIndex(activeIndex);
     setActiveIndex(null);
     setHoveredIndex(null);
-  }, [activeIndex]);
+  }, [activeIndex, lockHoverBriefly]);
 
   const openProjectById = useCallback(
     (projectId: ProjectId) => {
@@ -105,13 +118,14 @@ export function PortfolioShell() {
   }, []);
 
   const resetHome = useCallback(() => {
+    lockHoverBriefly();
     setPrevActiveIndex(activeIndex);
     setActiveIndex(null);
     setHoveredIndex(null);
     setAboutOpen(false);
     setBookOpen(false);
     setContactOpen(false);
-  }, [activeIndex]);
+  }, [activeIndex, lockHoverBriefly]);
 
   // Viewport ResizeObserver + intro choreography
   useEffect(() => {
@@ -238,6 +252,7 @@ export function PortfolioShell() {
         onOpenContact={() => (contactOpen ? closeContact() : openContact("main"))}
         onOpenAbout={openAbout}
         onOpenSelectedWork={() => openProject(0)}
+        onHeroBottomChange={setHeroBottomPx}
       />
 
       <FolderCabinet
@@ -251,9 +266,10 @@ export function PortfolioShell() {
         isResizing={isResizing}
         reduceMotion={reduceMotion}
         flashedKey={flashedKey}
+        closedStartMinY={heroBottomPx !== null ? heroBottomPx + 12 : null}
         onOpenProject={openProject}
         onCloseProject={closeProject}
-        onHoverProject={setHoveredIndex}
+        onHoverProject={handleHoverProject}
         onKeyClusterClick={handleKeyClusterClick}
       />
 
