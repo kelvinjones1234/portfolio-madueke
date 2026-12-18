@@ -23,6 +23,10 @@ export const TAB_RADII = { rOut: 12, rC: 13, rTop: 11 } as const;
 export const LABEL_PAD = 28;
 export const MOBILE_TAB_EXTRA = 34;
 
+const MOBILE_CLOSED_BOTTOM_MARGIN = 10;
+const MOBILE_MIN_CLOSED_STEP = 34;
+const MOBILE_MAX_CLOSED_STEP = 64;
+
 export interface TabSlopes {
   h: number;
   sl: number;
@@ -291,13 +295,23 @@ export function computeFolderTransform(params: {
   let tilt = 0;
 
   if (!isOpen) {
-    const m = desktop ? DESKTOP : MOBILE;
-    const base = Math.round(viewportHeight * m.start);
-    const startY =
-      closedStartMinY != null
-        ? Math.max(base, desktop ? closedStartMinY : closedStartMinY + MOBILE.originGap)
-        : base;
-    y = Math.round(startY + index * m.step);
+    if (desktop) {
+      const base = Math.round(viewportHeight * DESKTOP.start);
+      const startY = closedStartMinY != null ? Math.max(base, closedStartMinY) : base;
+      y = Math.round(startY + index * DESKTOP.step);
+    } else {
+      const base = Math.round(viewportHeight * MOBILE.start);
+      // Keep mobile card 0 safely below the hero bio, keep the bottom card
+      // pinned near the bottom edge, and scale the card-to-card step evenly
+      // within [MOBILE_MIN_CLOSED_STEP, MOBILE_MAX_CLOSED_STEP].
+      const minStartY = closedStartMinY != null ? closedStartMinY + 16 : base;
+      const lastMaxY = viewportHeight - tabH - MOBILE_CLOSED_BOTTOM_MARGIN;
+      const gaps = Math.max(1, count - 1);
+      const availableStep = (lastMaxY - minStartY) / gaps;
+      const step = Math.min(MOBILE_MAX_CLOSED_STEP, Math.max(MOBILE_MIN_CLOSED_STEP, availableStep));
+      const startY = availableStep > MOBILE_MAX_CLOSED_STEP ? lastMaxY - gaps * step : minStartY;
+      y = Math.round(startY + index * step);
+    }
     if (isHovered) {
       y -= 10;
       tilt = desktop ? -9 : -12;
