@@ -1,3 +1,8 @@
+export const DESKTOP_CLOSED_START_RATIO = 0.68;
+export const MOBILE_CLOSED_START_RATIO = 0.58;
+export const DESKTOP_TAB_HEIGHT = 52;
+export const MOBILE_TAB_HEIGHT = 48;
+
 export interface FolderSvgMetrics {
   d: string;
   viewBox: string;
@@ -30,7 +35,7 @@ export function buildFolderSvgGeometry(
   desktop: boolean,
   tabHeightOverride?: number
 ): FolderSvgMetrics {
-  const tabH = tabHeightOverride ?? (desktop ? 48 : 44);
+  const tabH = tabHeightOverride ?? (desktop ? DESKTOP_TAB_HEIGHT : MOBILE_TAB_HEIGHT);
   const slantL = desktop ? 28 : 24;
   const slantR = desktop ? 18 : 16;
 
@@ -150,7 +155,10 @@ export function computeFolderTransform(params: {
     closedStartMinY,
   } = params;
 
-  const tabH = desktop ? 48 : 44;
+  const tabH = desktop ? DESKTOP_TAB_HEIGHT : MOBILE_TAB_HEIGHT;
+  const desktopBottomDock = tabH + 2;
+  const mobileTopStep = 44;
+  const mobileBottomBase = 36;
   const perspective = desktop ? 1200 : 820;
   const isOpen = activeIndex !== null;
   const isActive = activeIndex === index;
@@ -160,18 +168,14 @@ export function computeFolderTransform(params: {
   let tilt = 0;
 
   if (!isOpen) {
-    const defaultStartY = Math.round(viewportHeight * (desktop ? 0.5 : 0.49));
+    const defaultStartY = Math.round(
+      viewportHeight * (desktop ? DESKTOP_CLOSED_START_RATIO : MOBILE_CLOSED_START_RATIO)
+    );
     const startY =
-      !desktop && closedStartMinY != null
-        ? Math.max(defaultStartY, closedStartMinY)
+      closedStartMinY != null
+        ? Math.max(defaultStartY, desktop ? closedStartMinY : closedStartMinY + 24)
         : defaultStartY;
-    const defaultEndY = Math.round(viewportHeight * (desktop ? 0.91 : 0.9));
-    const maxMobileEndY = Math.max(defaultEndY, viewportHeight - 48);
-    const endY =
-      !desktop && startY > defaultStartY
-        ? Math.min(maxMobileEndY, Math.max(defaultEndY, startY + (count - 1) * 34))
-        : defaultEndY;
-    const step = (endY - startY) / Math.max(1, count - 1);
+    const step = desktop ? 60 : 58;
     y = Math.round(startY + index * step);
     if (isHovered) {
       y -= 10;
@@ -183,31 +187,34 @@ export function computeFolderTransform(params: {
     if (index <= activeIndex) {
       y = 3;
     } else {
-      y = viewportHeight - 50 - (isHovered ? 4 : 0);
+      y = viewportHeight - desktopBottomDock - (isHovered ? 4 : 0);
     }
     tilt = 0;
   } else if (index <= activeIndex) {
-    y = index * 44;
+    y = index * mobileTopStep;
     tilt = 0;
   } else {
     const belowCount = count - 1 - activeIndex;
-    const step = belowCount >= 4 ? 38 : 42;
-    y = viewportHeight - (34 + (count - 1 - index) * step);
+    const step = belowCount >= 4 ? 40 : 44;
+    y = viewportHeight - (mobileBottomBase + (count - 1 - index) * step);
     tilt = 0;
   }
 
   let bodyHeight = Math.max(160, viewportHeight - tabH);
   if (isActive) {
     if (desktop) {
-      bodyHeight = Math.max(180, viewportHeight - tabH - 3 - (index < count - 1 ? 50 : 0));
+      bodyHeight = Math.max(
+        180,
+        viewportHeight - tabH - 3 - (index < count - 1 ? desktopBottomDock : 0)
+      );
     } else {
       const belowCount = count - 1 - index;
-      const step = belowCount >= 4 ? 38 : 42;
+      const step = belowCount >= 4 ? 40 : 44;
       const firstBelowY =
         index < count - 1
-          ? viewportHeight - (34 + (count - 1 - (index + 1)) * step)
+          ? viewportHeight - (mobileBottomBase + (count - 1 - (index + 1)) * step)
           : viewportHeight;
-      bodyHeight = Math.max(180, firstBelowY - (index * 44 + tabH));
+      bodyHeight = Math.max(180, firstBelowY - (index * mobileTopStep + tabH));
     }
   }
 

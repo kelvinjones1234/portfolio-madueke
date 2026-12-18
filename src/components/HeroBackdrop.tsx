@@ -5,9 +5,12 @@ import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { usePortfolioContent } from "@/components/PortfolioContentContext";
 import { formatTimezoneLabel, getStudioTime } from "@/lib/helsinkiTime";
 
+export type HeroIntroPhase = "init" | "middle" | "settled";
+
 interface HeroBackdropProps {
   isDimmed: boolean;
   isContactOpen: boolean;
+  heroPhase: HeroIntroPhase;
   peekingTopPx: number | null;
   peekingVisible: boolean;
   reduceMotion: boolean;
@@ -21,6 +24,7 @@ interface HeroBackdropProps {
 export function HeroBackdrop({
   isDimmed,
   isContactOpen,
+  heroPhase,
   peekingTopPx,
   peekingVisible,
   reduceMotion,
@@ -33,6 +37,7 @@ export function HeroBackdrop({
   const { brand: BRAND } = usePortfolioContent();
   const tzLabel = formatTimezoneLabel(BRAND.timezone, BRAND.city);
   const [clockLabel, setClockLabel] = useState<string>(`--:-- ${tzLabel}`);
+  const [middleOffset, setMiddleOffset] = useState<number>(0);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const muralWrapRef = useRef<HTMLElement | null>(null);
   const subHeroRef = useRef<HTMLElement | null>(null);
@@ -53,22 +58,32 @@ export function HeroBackdrop({
   const springContactY = useSpring(contactMagY, { stiffness: 320, damping: 22, mass: 0.4 });
 
   useEffect(() => {
-    if (!onHeroBottomChange) return;
     const subHero = subHeroRef.current;
+    const mural = muralWrapRef.current;
     const backdrop = backdropRef.current;
-    if (!subHero || !backdrop) return;
+    if (!subHero || !mural || !backdrop) return;
 
     const measure = () => {
       const bottom = Math.round(subHero.offsetTop + subHero.offsetHeight);
       if (bottom > 0 && lastHeroBottomRef.current !== bottom) {
         lastHeroBottomRef.current = bottom;
-        onHeroBottomChange(bottom);
+        onHeroBottomChange?.(bottom);
+      }
+
+      const vh = backdrop.clientHeight || window.innerHeight;
+      const top = mural.offsetTop;
+      if (vh > 0 && bottom > top) {
+        const contentMid = (top + bottom) / 2;
+        const rawOffset = Math.round(vh / 2 - contentMid);
+        const maxOffset = Math.max(0, vh - bottom - 20);
+        setMiddleOffset(Math.max(0, Math.min(rawOffset, maxOffset)));
       }
     };
 
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(backdrop);
+    ro.observe(mural);
     ro.observe(subHero);
 
     let cancelled = false;
@@ -129,8 +144,8 @@ export function HeroBackdrop({
     hidden: {},
     visible: {
       transition: {
-        staggerChildren: 0.055,
-        delayChildren: 0.06,
+        staggerChildren: reduceMotion ? 0 : 0.035,
+        delayChildren: 0,
       },
     },
   };
@@ -140,9 +155,13 @@ export function HeroBackdrop({
     visible: {
       opacity: 1,
       y: 0,
-      transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const },
+      transition: { duration: reduceMotion ? 0 : 0.42, ease: [0.22, 1, 0.36, 1] as const },
     },
   };
+
+  const heroVisible = heroPhase !== "init";
+  const navVisible = heroPhase === "settled";
+  const heroStageY = heroPhase === "middle" ? middleOffset : 0;
 
   return (
     <>
@@ -160,7 +179,8 @@ export function HeroBackdrop({
           className="top-nav"
           variants={navStagger}
           initial="hidden"
-          animate="visible"
+          animate={navVisible ? "visible" : "hidden"}
+          style={{ pointerEvents: navVisible ? "auto" : "none" }}
         >
           <motion.button
             type="button"
@@ -214,15 +234,36 @@ export function HeroBackdrop({
           </motion.div>
         </motion.header>
 
+        <motion.div
+          className="hero-stage"
+          initial={{ opacity: 0, y: 0 }}
+          animate={{ opacity: heroVisible ? 1 : 0, y: heroStageY }}
+          transition={
+            reduceMotion || heroPhase !== "settled"
+              ? { y: { duration: 0 }, opacity: { duration: heroVisible ? 0.01 : 0 } }
+              : {
+                  y: { duration: 0.78, ease: [0.22, 1, 0.36, 1] },
+                  opacity: { duration: 0.25 },
+                }
+          }
+        >
         <motion.section
           ref={muralWrapRef}
           onMouseMove={handleMuralMouseMove}
           onMouseLeave={handleMuralMouseLeave}
           className="hero-mural-row"
           aria-label={`${BRAND.heroHeadlineLine1} ${BRAND.heroHeadlineLine2}`}
-          initial={{ opacity: 0, y: 26, scale: 0.982 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.8, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          initial={{ opacity: 0, y: 20, scale: 0.98 }}
+          animate={
+            heroVisible
+              ? { opacity: 1, y: 0, scale: 1 }
+              : { opacity: 0, y: 20, scale: 0.98 }
+          }
+          transition={
+            reduceMotion || !heroVisible
+              ? { duration: 0 }
+              : { duration: 0.48, ease: [0.22, 1, 0.36, 1] }
+          }
         >
           {/* Desktop 1-line clipped display mural */}
           <svg
@@ -388,9 +429,13 @@ export function HeroBackdrop({
         <motion.section
           ref={subHeroRef}
           className="sub-hero-row"
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.34, ease: [0.22, 1, 0.36, 1] }}
+          initial={{ opacity: 0, y: 14 }}
+          animate={heroVisible ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
+          transition={
+            reduceMotion || !heroVisible
+              ? { duration: 0 }
+              : { duration: 0.44, delay: 0.08, ease: [0.22, 1, 0.36, 1] }
+          }
         >
           <div className="col-work">
             <motion.button
@@ -427,6 +472,7 @@ export function HeroBackdrop({
             </p>
           </div>
         </motion.section>
+        </motion.div>
       </motion.div>
 
       {/* Peeking Desktop About Tab tucked behind folder 0 */}

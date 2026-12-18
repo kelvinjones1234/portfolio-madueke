@@ -9,6 +9,7 @@ import { ContactPopover, type ContactView } from "@/components/ContactPopover";
 import { FolderCabinet, type FolderCabinetHandle } from "@/components/FolderCabinet";
 import { HeroBackdrop } from "@/components/HeroBackdrop";
 import { PortfolioContentProvider, usePortfolioContent } from "@/components/PortfolioContentContext";
+import { DESKTOP_CLOSED_START_RATIO } from "@/lib/folderGeometry";
 
 function subscribeReducedMotion(onChange: () => void) {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -46,6 +47,7 @@ function PortfolioShellInner() {
   const [bookOpen, setBookOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [contactView, setContactView] = useState<ContactView>("main");
+  const [heroPhase, setHeroPhase] = useState<"init" | "middle" | "settled">("init");
   const [introStarted, setIntroStarted] = useState(false);
   const [booted, setBooted] = useState(false);
   const [peekingVisible, setPeekingVisible] = useState(false);
@@ -191,12 +193,17 @@ function PortfolioShellInner() {
 
     let raf1 = 0;
     let raf2 = 0;
+    let settleTimer = 0;
     let bootTimer = 0;
     raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
-        setIntroStarted(true);
-        setPeekingVisible(true);
-        bootTimer = window.setTimeout(() => setBooted(true), 1400);
+        setHeroPhase("middle");
+        settleTimer = window.setTimeout(() => {
+          setHeroPhase("settled");
+          setIntroStarted(true);
+          setPeekingVisible(true);
+          bootTimer = window.setTimeout(() => setBooted(true), 1400);
+        }, 560);
       });
     });
 
@@ -206,6 +213,7 @@ function PortfolioShellInner() {
       window.clearTimeout(clearResizeTimer);
       window.cancelAnimationFrame(raf1);
       window.cancelAnimationFrame(raf2);
+      window.clearTimeout(settleTimer);
       window.clearTimeout(bootTimer);
       window.clearTimeout(flashTimerRef.current);
       window.clearTimeout(bookResetTimerRef.current);
@@ -283,16 +291,23 @@ function PortfolioShellInner() {
   );
 
   const isFolderOpen = activeIndex !== null;
+  const effectiveHeroPhase = reduceMotion || isFolderOpen ? "settled" : heroPhase;
+  const effectiveIntroStarted = reduceMotion || isFolderOpen || introStarted;
+  const effectivePeekingVisible = reduceMotion || peekingVisible;
+  const effectiveBooted = reduceMotion || booted;
   const peekingTopPx =
-    viewport && viewport.w > 768 ? Math.round(viewport.h * 0.5) + 12 : null;
+    viewport && viewport.w > 768
+      ? Math.round(viewport.h * DESKTOP_CLOSED_START_RATIO) + 12
+      : null;
 
   return (
     <MotionConfig reducedMotion="user">
       <HeroBackdrop
         isDimmed={isFolderOpen}
         isContactOpen={contactOpen}
+        heroPhase={effectiveHeroPhase}
         peekingTopPx={peekingTopPx}
-        peekingVisible={peekingVisible}
+        peekingVisible={effectivePeekingVisible}
         reduceMotion={reduceMotion}
         onHomeReset={resetHome}
         onOpenContact={() => (contactOpen ? closeContact() : openContact("main"))}
@@ -307,8 +322,8 @@ function PortfolioShellInner() {
         activeIndex={activeIndex}
         prevActiveIndex={prevActiveIndex}
         hoveredIndex={hoveredIndex}
-        introStarted={introStarted}
-        booted={booted}
+        introStarted={effectiveIntroStarted}
+        booted={effectiveBooted}
         isResizing={isResizing}
         reduceMotion={reduceMotion}
         flashedKey={flashedKey}
