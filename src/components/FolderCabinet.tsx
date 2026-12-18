@@ -2,16 +2,29 @@
 
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
 } from "react";
+import {
+  AnimatePresence,
+  LayoutGroup,
+  motion,
+  useAnimate,
+  useScroll,
+  useSpring,
+  stagger,
+} from "framer-motion";
 import { PROJECTS, type PortfolioProject } from "@/data/portfolio";
 import {
   buildFolderSvgGeometry,
   computeFolderTransform,
   computeTabGeometries,
+  type FolderSvgMetrics,
+  type FolderTransformResult,
+  type TabGeometry,
 } from "@/lib/folderGeometry";
 
 export interface FolderCabinetHandle {
@@ -1698,6 +1711,338 @@ function ProjectSlides({ project }: { project: PortfolioProject }) {
   );
 }
 
+interface FolderLayoutMetric {
+  project: PortfolioProject;
+  tab: TabGeometry;
+  svg: FolderSvgMetrics;
+  tf: FolderTransformResult;
+  prevY: number;
+  desktop: boolean;
+}
+
+interface FolderSheetProps {
+  project: PortfolioProject;
+  index: number;
+  count: number;
+  metric: FolderLayoutMetric | null;
+  viewportHeight: number;
+  activeIndex: number | null;
+  hoveredIndex: number | null;
+  introStarted: boolean;
+  booted: boolean;
+  isResizing: boolean;
+  reduceMotion: boolean;
+  onOpenProject: (index: number) => void;
+  onHoverProject: (index: number | null) => void;
+  onRegisterTrack: (index: number, el: HTMLDivElement | null) => void;
+  onTrackMouseDown: (index: number, e: React.MouseEvent<HTMLDivElement>) => void;
+  onTrackClickCapture: (e: React.MouseEvent<HTMLDivElement>) => void;
+}
+
+function FolderSheet({
+  project,
+  index,
+  count,
+  metric: m,
+  viewportHeight,
+  activeIndex,
+  hoveredIndex,
+  introStarted,
+  booted,
+  isResizing,
+  reduceMotion,
+  onOpenProject,
+  onHoverProject,
+  onRegisterTrack,
+  onTrackMouseDown,
+  onTrackClickCapture,
+}: FolderSheetProps) {
+  const localTrackRef = useRef<HTMLDivElement | null>(null);
+  const [scopeRef, animateFrames] = useAnimate<HTMLDivElement>();
+  const isActive = activeIndex === index;
+  const isOpen = activeIndex !== null;
+  const isHovered = hoveredIndex === index && !isActive;
+
+  const { scrollXProgress } = useScroll({ container: localTrackRef });
+  const smoothScrollProgress = useSpring(scrollXProgress, {
+    stiffness: 280,
+    damping: 32,
+    restDelta: 0.001,
+  });
+
+  const setTrackRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      localTrackRef.current = el;
+      onRegisterTrack(index, el);
+    },
+    [index, onRegisterTrack]
+  );
+
+  // Staggered spring-like frame entrance when this folder opens
+  useEffect(() => {
+    if (!scopeRef.current) return;
+    if (isActive && !reduceMotion) {
+      animateFrames(
+        ".gallery-frame",
+        { opacity: [0, 1], x: [26, 0], scale: [0.975, 1] },
+        {
+          duration: 0.48,
+          delay: stagger(0.05, { startDelay: 0.12 }),
+          ease: [0.22, 1, 0.36, 1],
+        }
+      );
+    } else {
+      animateFrames(
+        ".gallery-frame",
+        { opacity: 1, x: 0, scale: 1 },
+        { duration: 0 }
+      );
+    }
+  }, [isActive, reduceMotion, animateFrames, scopeRef]);
+
+  const hoveredTop = Boolean(
+    m && isOpen && m.desktop && activeIndex !== null && index < activeIndex && isHovered
+  );
+
+  const fillColor = isActive ? "#2B2C33" : project.bg;
+  const strokeColor = isActive
+    ? "#666875"
+    : hoveredTop || isHovered
+      ? "#737583"
+      : project.bd;
+
+  // Compute physical target position + neighbor-parting ripple in closed stack
+  let targetY = m ? (introStarted ? m.tf.y : viewportHeight + 80) : 1200;
+  let targetTilt = m ? m.tf.tilt : -15;
+
+  if (m && introStarted && !isOpen && hoveredIndex !== null) {
+    if (index > hoveredIndex) {
+      const dist = index - hoveredIndex;
+      targetY += Math.max(2, 8 - dist * 2);
+      targetTilt += 1.5;
+    } else if (index < hoveredIndex) {
+      targetY -= 2;
+    }
+  }
+
+  let delay = 0;
+  if (m && !reduceMotion && !isResizing && introStarted) {
+    if (!booted) {
+      delay = (180 + index * 65) / 1000;
+    } else if (hoveredIndex === null) {
+      const goingUp = m.tf.y < m.prevY;
+      delay = (goingUp ? index : count - 1 - index) * 0.02;
+    }
+  }
+
+  const sheetTransition =
+    !m || !introStarted || isResizing || reduceMotion
+      ? { duration: 0 }
+      : hoveredIndex !== null && !isOpen
+        ? {
+            type: "spring" as const,
+            stiffness: 340,
+            damping: 28,
+            mass: 0.78,
+            delay: 0,
+          }
+        : !booted
+          ? {
+              type: "spring" as const,
+              stiffness: 220,
+              damping: 25,
+              mass: 0.9,
+              delay,
+            }
+          : {
+              type: "spring" as const,
+              stiffness: 260,
+              damping: 27,
+              mass: 0.85,
+              delay,
+            };
+
+  return (
+    <motion.section
+      className={`folder-sheet${isActive ? " is-active" : ""}${
+        isHovered ? " is-hovered" : ""
+      }`}
+      style={{
+        zIndex: (index + 1) * 10,
+        transformPerspective: m?.tf.perspective ?? 1200,
+        visibility: m ? "visible" : "hidden",
+      }}
+      initial={false}
+      animate={{
+        y: targetY,
+        rotateX: targetTilt,
+      }}
+      transition={sheetTransition}
+    >
+      <div
+        className="diecut-svg-layer"
+        style={
+          {
+            "--fill": fillColor,
+            "--stroke": strokeColor,
+          } as React.CSSProperties
+        }
+      >
+        {m && (
+          <svg
+            width={m.svg.width}
+            height={m.svg.height}
+            viewBox={m.svg.viewBox}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path className="fp" d={`${m.svg.d} Z`} />
+            <path className="fs" d={m.svg.d} />
+          </svg>
+        )}
+      </div>
+
+      <motion.button
+        type="button"
+        tabIndex={0}
+        onClick={() => {
+          if (!isActive) onOpenProject(index);
+        }}
+        onMouseEnter={() => {
+          if (!isActive) onHoverProject(index);
+        }}
+        onMouseLeave={() => {
+          if (hoveredIndex === index) onHoverProject(null);
+        }}
+        onBlur={() => {
+          if (hoveredIndex === index) onHoverProject(null);
+        }}
+        whileTap={!isActive ? { scale: 0.985 } : undefined}
+        className={`folder-tab-hit${project.italic ? " is-italic" : ""}`}
+        style={m ? { left: `${m.tab.left}px`, width: `${m.tab.width}px` } : undefined}
+        aria-label={`Open ${project.name} case study`}
+        aria-expanded={isActive}
+      >
+        <span className="folder-tab-index mono tnum" aria-hidden="true">
+          {String(index + 1).padStart(2, "0")}
+        </span>
+        <span className="folder-tab-name">{project.name}</span>
+        {isActive && (
+          <motion.span
+            layoutId="activeFolderUnderline"
+            className="folder-tab-underline"
+            transition={{ type: "spring", stiffness: 420, damping: 32 }}
+          />
+        )}
+      </motion.button>
+
+      <div
+        ref={scopeRef}
+        className="folder-body"
+        onClick={() => {
+          if (activeIndex === null) onOpenProject(index);
+        }}
+        style={m ? { height: `${m.tf.bodyHeight}px` } : undefined}
+      >
+        <div
+          ref={setTrackRef}
+          className="gallery-track"
+          onMouseDown={(e) => onTrackMouseDown(index, e)}
+          onClickCapture={onTrackClickCapture}
+        >
+          <ProjectSlides project={project} />
+
+          {/* Structured Project Info Card */}
+          <div className="gallery-frame frame-info" style={{ "--i": 4 } as React.CSSProperties}>
+            <div className="work-scope">
+              <h3>Scope</h3>
+              <p>{project.scope}</p>
+            </div>
+
+            <div className="work-tags" aria-label={`${project.name} disciplines`}>
+              {project.tags.map((tag) => (
+                <span key={tag} className="tag-pill">
+                  {tag}
+                </span>
+              ))}
+            </div>
+
+            <div className="work-pills">
+              <div className="pill-row">
+                <h3>Position</h3>
+                <h3>{project.position}</h3>
+              </div>
+              <div className="pill-row">
+                <h3>Time</h3>
+                <h3 className="time mono">{project.time}</h3>
+              </div>
+              {project.collaborators.length > 0 && (
+                <div className="pill-row">
+                  <h3>With</h3>
+                  <div className="friends">
+                    {project.collaborators.map((friend) => (
+                      <motion.a
+                        key={friend.label}
+                        className="friend"
+                        href={friend.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={friend.label}
+                        aria-label={friend.label}
+                        whileHover={{ y: -4, scale: 1.08 }}
+                        whileTap={{ scale: 0.94 }}
+                        transition={{ type: "spring", stiffness: 420, damping: 24 }}
+                      >
+                        {friend.label.replace(/^[^A-Za-z0-9]+/, "").charAt(0).toUpperCase()}
+                      </motion.a>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="work-links">
+              {project.links.map((link, n) => (
+                <motion.a
+                  key={link.label}
+                  className={`link${n === 0 ? " primary" : ""}`}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 26 }}
+                >
+                  <h3>{link.label}</h3>
+                  <span aria-hidden="true">↗</span>
+                </motion.a>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <AnimatePresence>
+          {isActive && (
+            <motion.div
+              className="gallery-progress-track"
+              initial={{ opacity: 0, scaleX: 0.9 }}
+              animate={{ opacity: 1, scaleX: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3, delay: 0.18 }}
+              aria-hidden="true"
+            >
+              <motion.div
+                className="gallery-progress-fill"
+                style={{ scaleX: smoothScrollProgress }}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </motion.section>
+  );
+}
+
 export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>(
   function FolderCabinet(
     {
@@ -1796,7 +2141,35 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
     const isOpen = activeIndex !== null;
     const count = PROJECTS.length;
 
-    const layoutMetrics = useMemo(() => {
+    const registerTrack = useCallback((index: number, el: HTMLDivElement | null) => {
+      trackRefs.current[index] = el;
+    }, []);
+
+    const handleTrackMouseDown = useCallback(
+      (index: number, e: React.MouseEvent<HTMLDivElement>) => {
+        if (activeIndexRef.current !== index) return;
+        const track = trackRefs.current[index];
+        if (!track) return;
+        dragStateRef.current = {
+          activeTrack: track,
+          startX: e.pageX,
+          startScroll: track.scrollLeft,
+          moved: false,
+        };
+        track.style.scrollSnapType = "none";
+      },
+      []
+    );
+
+    const handleTrackClickCapture = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+      if (dragStateRef.current.moved) {
+        e.preventDefault();
+        e.stopPropagation();
+        dragStateRef.current.moved = false;
+      }
+    }, []);
+
+    const layoutMetrics = useMemo<FolderLayoutMetric[] | null>(() => {
       if (!viewport) return null;
       const desktop = viewport.w > 768;
       const tabGeoms = computeTabGeometries(
@@ -1840,275 +2213,132 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
 
     return (
       <>
-        <main
-          className={`cabinet-layer${!isOpen ? " is-home" : ""}`}
-          aria-label="Selected work"
-        >
-          {PROJECTS.map((project, i) => {
-            const m = layoutMetrics?.[i];
-            const isActive = activeIndex === i;
-            const isHovered = hoveredIndex === i && !isActive;
-
-            let transitionDelay = "0ms";
-            if (m && !reduceMotion && !isResizing) {
-              if (!booted) {
-                transitionDelay = `${220 + i * 75}ms`;
-              } else if (!isHovered) {
-                const goingUp = m.tf.y < m.prevY;
-                transitionDelay = `${(goingUp ? i : count - 1 - i) * 22}ms`;
-              }
-            }
-
-            const hoveredTop = Boolean(
-              m && isOpen && m.desktop && activeIndex !== null && i < activeIndex && isHovered
-            );
-
-            const fillColor = isActive ? "#2B2C33" : project.bg;
-            const strokeColor = isActive
-              ? "#666875"
-              : hoveredTop || isHovered
-                ? "#737583"
-                : project.bd;
-
-            return (
-              <section
+        <LayoutGroup id="folder-cabinet">
+          <main
+            className={`cabinet-layer${!isOpen ? " is-home" : ""}`}
+            aria-label="Selected work"
+          >
+            {PROJECTS.map((project, i) => (
+              <FolderSheet
                 key={project.id}
-                className={`folder-sheet${isActive ? " is-active" : ""}${
-                  isHovered ? " is-hovered" : ""
-                }`}
-                style={{
-                  zIndex: (i + 1) * 10,
-                  transform: m
-                    ? m.tf.transform
-                    : "translate3d(0, 110vh, 0) perspective(1200px) rotateX(-15deg)",
-                  transitionDelay,
-                }}
-              >
-                <div
-                  className="diecut-svg-layer"
-                  style={
-                    {
-                      "--fill": fillColor,
-                      "--stroke": strokeColor,
-                    } as React.CSSProperties
-                  }
-                >
-                  {m && (
-                    <svg
-                      width={m.svg.width}
-                      height={m.svg.height}
-                      viewBox={m.svg.viewBox}
-                      preserveAspectRatio="none"
-                      aria-hidden="true"
-                    >
-                      <path className="fp" d={`${m.svg.d} Z`} />
-                      <path className="fs" d={m.svg.d} />
-                    </svg>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    if (!isActive) onOpenProject(i);
-                  }}
-                  onMouseEnter={() => {
-                    if (!isActive) onHoverProject(i);
-                  }}
-                  onMouseLeave={() => {
-                    if (hoveredIndex === i) onHoverProject(null);
-                  }}
-                  onBlur={() => {
-                    if (hoveredIndex === i) onHoverProject(null);
-                  }}
-                  className={`folder-tab-hit${project.italic ? " is-italic" : ""}`}
-                  style={
-                    m
-                      ? { left: `${m.tab.left}px`, width: `${m.tab.width}px` }
-                      : undefined
-                  }
-                  aria-label={`Open ${project.name} case study`}
-                  aria-expanded={isActive}
-                >
-                  <span className="folder-tab-index mono tnum" aria-hidden="true">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <span className="folder-tab-name">{project.name}</span>
-                </button>
-
-                <div
-                  className="folder-body"
-                  onClick={() => {
-                    if (activeIndex === null) onOpenProject(i);
-                  }}
-                  style={m ? { height: `${m.tf.bodyHeight}px` } : undefined}
-                >
-                  <div
-                    ref={(el) => {
-                      trackRefs.current[i] = el;
-                    }}
-                    className="gallery-track"
-                    onMouseDown={(e) => {
-                      if (activeIndex !== i) return;
-                      const track = trackRefs.current[i];
-                      if (!track) return;
-                      dragStateRef.current = {
-                        activeTrack: track,
-                        startX: e.pageX,
-                        startScroll: track.scrollLeft,
-                        moved: false,
-                      };
-                      track.style.scrollSnapType = "none";
-                    }}
-                    onClickCapture={(e) => {
-                      if (dragStateRef.current.moved) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        dragStateRef.current.moved = false;
-                      }
-                    }}
-                  >
-                    <ProjectSlides project={project} />
-
-                    {/* Structured Project Info Card */}
-                    <div
-                      className="gallery-frame frame-info"
-                      style={{ "--i": 4 } as React.CSSProperties}
-                    >
-                      <div className="work-scope">
-                        <h3>Scope</h3>
-                        <p>{project.scope}</p>
-                      </div>
-
-                      <div className="work-tags" aria-label={`${project.name} disciplines`}>
-                        {project.tags.map((tag) => (
-                          <span key={tag} className="tag-pill">
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-
-                      <div className="work-pills">
-                        <div className="pill-row">
-                          <h3>Position</h3>
-                          <h3>{project.position}</h3>
-                        </div>
-                        <div className="pill-row">
-                          <h3>Time</h3>
-                          <h3 className="time mono">{project.time}</h3>
-                        </div>
-                        {project.collaborators.length > 0 && (
-                          <div className="pill-row">
-                            <h3>With</h3>
-                            <div className="friends">
-                              {project.collaborators.map((friend) => (
-                                <a
-                                  key={friend.label}
-                                  className="friend"
-                                  href={friend.href}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title={friend.label}
-                                  aria-label={friend.label}
-                                >
-                                  {friend.label.replace(/^[^A-Za-z0-9]+/, "").charAt(0).toUpperCase()}
-                                </a>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="work-links">
-                        {project.links.map((link, n) => (
-                          <a
-                            key={link.label}
-                            className={`link${n === 0 ? " primary" : ""}`}
-                            href={link.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <h3>{link.label}</h3>
-                            <span aria-hidden="true">↗</span>
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </section>
-            );
-          })}
-        </main>
+                project={project}
+                index={i}
+                count={count}
+                metric={layoutMetrics?.[i] ?? null}
+                viewportHeight={viewport?.h ?? 900}
+                activeIndex={activeIndex}
+                hoveredIndex={hoveredIndex}
+                introStarted={introStarted}
+                booted={booted}
+                isResizing={isResizing}
+                reduceMotion={reduceMotion}
+                onOpenProject={onOpenProject}
+                onHoverProject={onHoverProject}
+                onRegisterTrack={registerTrack}
+                onTrackMouseDown={handleTrackMouseDown}
+                onTrackClickCapture={handleTrackClickCapture}
+              />
+            ))}
+          </main>
+        </LayoutGroup>
 
         {/* External Circular Close Button */}
-        <button
-          type="button"
-          onClick={onCloseProject}
-          className={`terracotta-close-btn${isOpen ? " is-visible" : ""}`}
-          aria-label="Close project"
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
-          </svg>
-        </button>
+        <AnimatePresence>
+          {isOpen && (
+            <motion.button
+              type="button"
+              onClick={onCloseProject}
+              className="terracotta-close-btn"
+              aria-label="Close project"
+              initial={{ opacity: 0, scale: 0.55, rotate: -90 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              exit={{ opacity: 0, scale: 0.55, rotate: -90 }}
+              whileHover={{ scale: 1.08, rotate: 90 }}
+              whileTap={{ scale: 0.92 }}
+              transition={{ type: "spring", stiffness: 420, damping: 24 }}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+              </svg>
+            </motion.button>
+          )}
+        </AnimatePresence>
 
         {/* Desktop Keyboard Arrow Cluster */}
-        <div
-          className={`kbd-cluster${isOpen ? " is-visible" : ""}`}
-          aria-label="Keyboard navigation"
-        >
-          <div className="kbd-row">
-            <button
-              type="button"
-              onClick={() => onKeyClusterClick("ArrowUp")}
-              className={`kbd-cap${flashedKey === "ArrowUp" ? " is-active" : ""}`}
-              title="Previous project (↑)"
-              aria-label="Previous project"
+        <AnimatePresence>
+          {isOpen && (
+            <motion.div
+              className="kbd-cluster"
+              aria-label="Keyboard navigation"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             >
-              ↑
-            </button>
-          </div>
-          <div className="kbd-row">
-            <button
-              type="button"
-              onClick={() => onKeyClusterClick("ArrowLeft")}
-              className={`kbd-cap${flashedKey === "ArrowLeft" ? " is-active" : ""}`}
-              title="Previous slide (←)"
-              aria-label="Previous slide"
-            >
-              ←
-            </button>
-            <button
-              type="button"
-              onClick={() => onKeyClusterClick("ArrowDown")}
-              className={`kbd-cap${flashedKey === "ArrowDown" ? " is-active" : ""}`}
-              title="Next project (↓)"
-              aria-label="Next project"
-            >
-              ↓
-            </button>
-            <button
-              type="button"
-              onClick={() => onKeyClusterClick("ArrowRight")}
-              className={`kbd-cap${flashedKey === "ArrowRight" ? " is-active" : ""}`}
-              title="Next slide (→)"
-              aria-label="Next slide"
-            >
-              →
-            </button>
-          </div>
-        </div>
+              <div className="kbd-row">
+                <motion.button
+                  type="button"
+                  onClick={() => onKeyClusterClick("ArrowUp")}
+                  className={`kbd-cap${flashedKey === "ArrowUp" ? " is-active" : ""}`}
+                  title="Previous project (↑)"
+                  aria-label="Previous project"
+                  animate={{ scale: flashedKey === "ArrowUp" ? 0.85 : 1 }}
+                  whileTap={{ scale: 0.85 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 26 }}
+                >
+                  ↑
+                </motion.button>
+              </div>
+              <div className="kbd-row">
+                <motion.button
+                  type="button"
+                  onClick={() => onKeyClusterClick("ArrowLeft")}
+                  className={`kbd-cap${flashedKey === "ArrowLeft" ? " is-active" : ""}`}
+                  title="Previous slide (←)"
+                  aria-label="Previous slide"
+                  animate={{ scale: flashedKey === "ArrowLeft" ? 0.85 : 1 }}
+                  whileTap={{ scale: 0.85 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 26 }}
+                >
+                  ←
+                </motion.button>
+                <motion.button
+                  type="button"
+                  onClick={() => onKeyClusterClick("ArrowDown")}
+                  className={`kbd-cap${flashedKey === "ArrowDown" ? " is-active" : ""}`}
+                  title="Next project (↓)"
+                  aria-label="Next project"
+                  animate={{ scale: flashedKey === "ArrowDown" ? 0.85 : 1 }}
+                  whileTap={{ scale: 0.85 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 26 }}
+                >
+                  ↓
+                </motion.button>
+                <motion.button
+                  type="button"
+                  onClick={() => onKeyClusterClick("ArrowRight")}
+                  className={`kbd-cap${flashedKey === "ArrowRight" ? " is-active" : ""}`}
+                  title="Next slide (→)"
+                  aria-label="Next slide"
+                  animate={{ scale: flashedKey === "ArrowRight" ? 0.85 : 1 }}
+                  whileTap={{ scale: 0.85 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 26 }}
+                >
+                  →
+                </motion.button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </>
     );
   }

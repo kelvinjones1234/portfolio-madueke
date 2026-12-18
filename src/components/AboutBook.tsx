@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion, useMotionValue, useSpring } from "framer-motion";
 import {
   BRAND,
   EXPERIENCE,
@@ -12,6 +13,7 @@ import { buildFolderSvgGeometry } from "@/lib/folderGeometry";
 
 interface AboutBookProps {
   isOpen: boolean;
+  sessionKey: number;
   bookOpen: boolean;
   reduceMotion: boolean;
   onOpenBook: () => void;
@@ -61,6 +63,7 @@ function PortraitArtwork() {
 
 export function AboutBook({
   isOpen,
+  sessionKey,
   bookOpen,
   reduceMotion,
   onOpenBook,
@@ -79,6 +82,19 @@ export function AboutBook({
   const tlDashRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const tlJobRefs = useRef<(HTMLLIElement | null)[]>([]);
 
+  const rawTimelineP = useMotionValue(0);
+  const smoothTimelineP = useSpring(rawTimelineP, {
+    stiffness: 200,
+    damping: 28,
+    mass: 0.45,
+    restDelta: 0.0005,
+  });
+
+  const coverTiltX = useMotionValue(0);
+  const coverTiltY = useMotionValue(0);
+  const springCoverTiltX = useSpring(coverTiltX, { stiffness: 220, damping: 24 });
+  const springCoverTiltY = useSpring(coverTiltY, { stiffness: 220, damping: 24 });
+
   const sizeTimeline = useCallback(() => {
     const scroll = bookScrollRef.current;
     const sticky = tlStickyRef.current;
@@ -89,13 +105,7 @@ export function AboutBook({
     tl.style.height = `${vh + TL_SPAN}px`;
   }, []);
 
-  const updateTimeline = useCallback(() => {
-    const scroll = bookScrollRef.current;
-    const tl = tlElRef.current;
-    if (!scroll || !tl) return;
-
-    const top = tl.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
-    const p = Math.min(1, Math.max(0, -top / TL_SPAN));
+  const applyTimelineFrame = useCallback((p: number) => {
     const yp = p * (TL_YEARS - 1);
     const u = p * TL_YEARS;
 
@@ -129,6 +139,32 @@ export function AboutBook({
     });
   }, []);
 
+  const updateTimeline = useCallback(
+    (immediate = false) => {
+      const scroll = bookScrollRef.current;
+      const tl = tlElRef.current;
+      if (!scroll || !tl) return;
+
+      const top = tl.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+      const p = Math.min(1, Math.max(0, -top / TL_SPAN));
+      if (immediate || reduceMotion) {
+        rawTimelineP.jump(p);
+        smoothTimelineP.jump(p);
+        applyTimelineFrame(p);
+      } else {
+        rawTimelineP.set(p);
+      }
+    },
+    [applyTimelineFrame, rawTimelineP, smoothTimelineP, reduceMotion]
+  );
+
+  useEffect(() => {
+    const unsubscribe = smoothTimelineP.on("change", (p) => {
+      applyTimelineFrame(p);
+    });
+    return unsubscribe;
+  }, [smoothTimelineP, applyTimelineFrame]);
+
   // Measure About folder shell via ResizeObserver
   useEffect(() => {
     const shell = shellRef.current;
@@ -140,7 +176,7 @@ export function AboutBook({
         setShellSize({ w: rect.width, h: rect.height });
       }
       sizeTimeline();
-      updateTimeline();
+      updateTimeline(true);
     };
 
     measure();
@@ -152,22 +188,26 @@ export function AboutBook({
   // Open / close flip-book choreography
   useEffect(() => {
     if (isOpen) {
+      coverTiltX.jump(0);
+      coverTiltY.jump(0);
       if (bookScrollRef.current) bookScrollRef.current.scrollTop = 0;
       sizeTimeline();
-      updateTimeline();
+      updateTimeline(true);
       const t = window.setTimeout(() => {
         onOpenBook();
         sizeTimeline();
-        updateTimeline();
-      }, reduceMotion ? 0 : 650);
+        updateTimeline(true);
+      }, reduceMotion ? 0 : 580);
       return () => window.clearTimeout(t);
     }
 
     const t = window.setTimeout(() => {
       if (bookScrollRef.current) bookScrollRef.current.scrollTop = 0;
+      coverTiltX.jump(0);
+      coverTiltY.jump(0);
     }, 450);
     return () => window.clearTimeout(t);
-  }, [isOpen, reduceMotion, onOpenBook, sizeTimeline, updateTimeline]);
+  }, [isOpen, sessionKey, reduceMotion, onOpenBook, sizeTimeline, updateTimeline, coverTiltX, coverTiltY]);
 
   // Scroll listener for 3D rolling wheel timeline
   useEffect(() => {
@@ -187,7 +227,7 @@ export function AboutBook({
       scroll.removeEventListener("scroll", onScroll);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [updateTimeline]);
+  }, [updateTimeline, sessionKey]);
 
   const tabX = shellSize && shellSize.w > 768 ? 54 : 48;
   const folderSvg = useMemo(() => {
@@ -204,14 +244,44 @@ export function AboutBook({
     }
   };
 
+  const handleCoverMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (bookOpen || reduceMotion) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    coverTiltY.set(-nx * 6);
+    coverTiltX.set(ny * 4);
+  };
+
+  const handleCoverMouseLeave = () => {
+    coverTiltX.set(0);
+    coverTiltY.set(0);
+  };
+
+  const isDesktopBook = shellSize ? shellSize.w > 820 : true;
+
   return (
-    <section
+    <motion.section
       id="aboutOverlay"
       className={`about-overlay${isOpen ? " is-open" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="aboutHeading"
       aria-hidden={!isOpen}
+      style={{ pointerEvents: isOpen ? "auto" : "none" }}
+      initial={false}
+      animate={{
+        opacity: isOpen ? 1 : 0,
+        y: isOpen ? 0 : 42,
+      }}
+      transition={
+        reduceMotion
+          ? { duration: 0 }
+          : {
+              opacity: { duration: 0.28, ease: "easeOut" },
+              y: { type: "spring", stiffness: 250, damping: 28, mass: 0.9 },
+            }
+      }
     >
       <div ref={shellRef} style={{ position: "absolute", inset: 0 }}>
         <div
@@ -232,11 +302,14 @@ export function AboutBook({
           )}
         </div>
 
-        <button
+        <motion.button
           type="button"
           onClick={onClose}
           className="about-close-btn"
           aria-label="Close About"
+          whileHover={{ scale: 1.08, rotate: 90 }}
+          whileTap={{ scale: 0.92 }}
+          transition={{ type: "spring", stiffness: 420, damping: 24 }}
         >
           <svg
             width="16"
@@ -250,7 +323,7 @@ export function AboutBook({
           >
             <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
           </svg>
-        </button>
+        </motion.button>
 
         <h2
           id="aboutHeading"
@@ -261,13 +334,45 @@ export function AboutBook({
         </h2>
 
         <div className={`book${bookOpen ? " is-open" : ""}`} tabIndex={0} aria-label="About">
-          <div className="book-stage">
-            <div className="book-leaf">
-              <div
+          <motion.div
+            key={sessionKey}
+            className="book-stage"
+            initial={false}
+            animate={{
+              x: isDesktopBook ? (bookOpen ? "0%" : "-25%") : "0%",
+            }}
+            transition={
+              reduceMotion || !bookOpen
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 120, damping: 24, mass: 1.05 }
+            }
+          >
+            <motion.div
+              className="book-leaf"
+              style={{
+                rotateX: bookOpen ? 0 : springCoverTiltX,
+                pointerEvents: bookOpen ? "none" : "auto",
+              }}
+              initial={false}
+              animate={{
+                rotateY: bookOpen ? -180 : 0,
+              }}
+              transition={
+                reduceMotion || !bookOpen
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 86, damping: 18, mass: 1.15 }
+              }
+            >
+              <motion.div
                 className="book-face book-cover"
                 role="button"
                 tabIndex={0}
                 onClick={onOpenBook}
+                onMouseMove={handleCoverMouseMove}
+                onMouseLeave={handleCoverMouseLeave}
+                style={{
+                  rotateY: bookOpen ? 0 : springCoverTiltY,
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
@@ -276,12 +381,28 @@ export function AboutBook({
                 }}
                 aria-label="Open the book"
               >
-                <span className="cover-blob a" />
-                <span className="cover-blob b" />
+                <motion.span
+                  className="cover-blob a"
+                  animate={
+                    reduceMotion
+                      ? undefined
+                      : { x: [0, -8, 4, 0], y: [0, 8, -4, 0], scale: [1, 1.03, 0.99, 1] }
+                  }
+                  transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
+                />
+                <motion.span
+                  className="cover-blob b"
+                  animate={
+                    reduceMotion
+                      ? undefined
+                      : { x: [0, 7, -5, 0], y: [0, -7, 4, 0], scale: [1, 0.97, 1.02, 1] }
+                  }
+                  transition={{ duration: 13, repeat: Infinity, ease: "easeInOut" }}
+                />
                 <span className="mono cover-meta">{BRAND.name}</span>
                 <h2>Hi</h2>
                 <span className="mono cover-meta">Open →</span>
-              </div>
+              </motion.div>
 
               <div className="book-face book-left" aria-hidden="true">
                 <PortraitArtwork />
@@ -290,7 +411,7 @@ export function AboutBook({
                   <span>{BRAND.location}</span>
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             <div className="book-right">
               <div ref={bookScrollRef} className="book-scroll">
@@ -363,14 +484,28 @@ export function AboutBook({
                     <h2>{BRAND.bioParagraphs[4]}</h2>
 
                     <div className="bio-links">
-                      <button type="button" onClick={onBookIntro} className="link primary">
+                      <motion.button
+                        type="button"
+                        onClick={onBookIntro}
+                        className="link primary"
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.97 }}
+                        transition={{ type: "spring", stiffness: 420, damping: 26 }}
+                      >
                         <h3>Book an intro call</h3>
                         <span aria-hidden="true">→</span>
-                      </button>
-                      <button type="button" onClick={handleCopyEmail} className="link">
+                      </motion.button>
+                      <motion.button
+                        type="button"
+                        onClick={handleCopyEmail}
+                        className="link"
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.97 }}
+                        transition={{ type: "spring", stiffness: 420, damping: 26 }}
+                      >
                         <h3 className="mono">{BRAND.email}</h3>
                         <span>{copiedEmail ? "Copied ✓" : "Copy"}</span>
-                      </button>
+                      </motion.button>
                     </div>
 
                     <p className="engagement mono">{BRAND.engagementTerms}</p>
@@ -442,9 +577,9 @@ export function AboutBook({
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
-    </section>
+    </motion.section>
   );
 }

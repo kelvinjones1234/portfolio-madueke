@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { MotionConfig } from "framer-motion";
 import { PROJECTS, type ProjectId } from "@/data/portfolio";
 import { AboutBook } from "@/components/AboutBook";
 import { ContactPopover, type ContactView } from "@/components/ContactPopover";
@@ -29,6 +30,7 @@ export function PortfolioShell() {
   const [prevActiveIndex, setPrevActiveIndex] = useState<number | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutSession, setAboutSession] = useState(0);
   const [bookOpen, setBookOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [contactView, setContactView] = useState<ContactView>("main");
@@ -47,7 +49,19 @@ export function PortfolioShell() {
 
   const cabinetRef = useRef<FolderCabinetHandle | null>(null);
   const flashTimerRef = useRef<number>(0);
+  const bookResetTimerRef = useRef<number>(0);
   const hoverLockUntilRef = useRef<number>(0);
+
+  const cancelBookReset = useCallback(() => {
+    window.clearTimeout(bookResetTimerRef.current);
+  }, []);
+
+  const scheduleBookReset = useCallback(() => {
+    window.clearTimeout(bookResetTimerRef.current);
+    bookResetTimerRef.current = window.setTimeout(() => {
+      setBookOpen(false);
+    }, 450);
+  }, []);
 
   const lockHoverBriefly = useCallback(() => {
     hoverLockUntilRef.current = performance.now() + 650;
@@ -68,7 +82,10 @@ export function PortfolioShell() {
     (idx: number) => {
       lockHoverBriefly();
       setContactOpen(false);
-      setAboutOpen(false);
+      if (aboutOpen || bookOpen) {
+        setAboutOpen(false);
+        scheduleBookReset();
+      }
       setHoveredIndex(null);
       setPrevActiveIndex(activeIndex);
       setActiveIndex(idx);
@@ -79,7 +96,7 @@ export function PortfolioShell() {
         document.activeElement.blur();
       }
     },
-    [activeIndex, lockHoverBriefly]
+    [aboutOpen, activeIndex, bookOpen, lockHoverBriefly, scheduleBookReset]
   );
 
   const closeProject = useCallback(() => {
@@ -107,25 +124,38 @@ export function PortfolioShell() {
   }, []);
 
   const openAbout = useCallback(() => {
+    cancelBookReset();
     setContactOpen(false);
-    setBookOpen(false);
-    setAboutOpen(true);
-  }, []);
+    if (!aboutOpen) {
+      setBookOpen(false);
+      setAboutSession((s) => s + 1);
+      setAboutOpen(true);
+    }
+  }, [aboutOpen, cancelBookReset]);
 
   const closeAbout = useCallback(() => {
     setAboutOpen(false);
-    window.setTimeout(() => setBookOpen(false), 450);
+    scheduleBookReset();
+  }, [scheduleBookReset]);
+
+  const handleOpenBook = useCallback(() => {
+    setBookOpen(true);
   }, []);
+
+  const handleBookIntro = useCallback(() => {
+    openContact("slots");
+  }, [openContact]);
 
   const resetHome = useCallback(() => {
     lockHoverBriefly();
+    cancelBookReset();
     setPrevActiveIndex(activeIndex);
     setActiveIndex(null);
     setHoveredIndex(null);
     setAboutOpen(false);
     setBookOpen(false);
     setContactOpen(false);
-  }, [activeIndex, lockHoverBriefly]);
+  }, [activeIndex, cancelBookReset, lockHoverBriefly]);
 
   // Viewport ResizeObserver + intro choreography
   useEffect(() => {
@@ -166,6 +196,7 @@ export function PortfolioShell() {
       window.cancelAnimationFrame(raf2);
       window.clearTimeout(bootTimer);
       window.clearTimeout(flashTimerRef.current);
+      window.clearTimeout(bookResetTimerRef.current);
     };
   }, []);
 
@@ -241,7 +272,7 @@ export function PortfolioShell() {
     viewport && viewport.w > 768 ? Math.round(viewport.h * 0.5) + 12 : null;
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <HeroBackdrop
         isDimmed={isFolderOpen}
         isContactOpen={contactOpen}
@@ -275,11 +306,12 @@ export function PortfolioShell() {
 
       <AboutBook
         isOpen={aboutOpen}
+        sessionKey={aboutSession}
         bookOpen={bookOpen}
         reduceMotion={reduceMotion}
-        onOpenBook={() => setBookOpen(true)}
+        onOpenBook={handleOpenBook}
         onClose={closeAbout}
-        onBookIntro={() => openContact("slots")}
+        onBookIntro={handleBookIntro}
         onOpenProjectById={openProjectById}
       />
 
@@ -289,6 +321,6 @@ export function PortfolioShell() {
         onViewChange={setContactView}
         onClose={closeContact}
       />
-    </>
+    </MotionConfig>
   );
 }
