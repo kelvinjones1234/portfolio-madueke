@@ -1,7 +1,37 @@
-export const DESKTOP_CLOSED_START_RATIO = 0.68;
-export const MOBILE_CLOSED_START_RATIO = 0.58;
+export const DESKTOP = { start: 0.68, step: 60, dockGap: 2, openTop: 3 } as const;
+export const MOBILE = {
+  start: 0.58,
+  step: 58,
+  topStep: 44,
+  bottomBase: 36,
+  bottomStep: 44,
+  bottomStepTight: 40,
+  originGap: 24,
+} as const;
+
+export const DESKTOP_CLOSED_START_RATIO = DESKTOP.start;
+export const MOBILE_CLOSED_START_RATIO = MOBILE.start;
 export const DESKTOP_TAB_HEIGHT = 52;
 export const MOBILE_TAB_HEIGHT = 48;
+
+export const DESKTOP_SLANT_L = 28;
+export const DESKTOP_SLANT_R = 18;
+export const MOBILE_SLANT_L = 24;
+export const MOBILE_SLANT_R = 16;
+
+export const TAB_RADII = { rOut: 12, rC: 13, rTop: 11 } as const;
+export const LABEL_PAD = 28;
+export const MOBILE_TAB_EXTRA = 34;
+
+export interface TabSlopes {
+  h: number;
+  sl: number;
+  sr: number;
+  uxl: number;
+  uyl: number;
+  uxr: number;
+  uyr: number;
+}
 
 export interface FolderSvgMetrics {
   d: string;
@@ -24,8 +54,93 @@ export interface FolderTransformResult {
 }
 
 /**
- * Computes G1 tangent-continuous die-cut folder SVG paths so rounded fillets
- * meet the steeper left and right diagonal tab slopes without kinks or stretching.
+ * Exact unit vectors along the left (rising) and right (falling) tab diagonals.
+ */
+export function computeTabSlopes(
+  desktop: boolean,
+  overrides?: { h?: number; sl?: number; sr?: number }
+): TabSlopes {
+  const h = overrides?.h ?? (desktop ? DESKTOP_TAB_HEIGHT : MOBILE_TAB_HEIGHT);
+  const sl = overrides?.sl ?? (desktop ? DESKTOP_SLANT_L : MOBILE_SLANT_L);
+  const sr = overrides?.sr ?? (desktop ? DESKTOP_SLANT_R : MOBILE_SLANT_R);
+  const lenL = Math.hypot(sl, h);
+  const lenR = Math.hypot(sr, h);
+  return {
+    h,
+    sl,
+    sr,
+    uxl: sl / lenL,
+    uyl: -h / lenL,
+    uxr: sr / lenR,
+    uyr: h / lenR,
+  };
+}
+
+export function supportsClipPathShape(): boolean {
+  return (
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    CSS.supports("clip-path", "shape(from 0 0, line to 1px 1px)")
+  );
+}
+
+/**
+ * SVG path() fallback mirroring the CSS clip-path: shape() point for point.
+ */
+export function buildTabClipPath(params: {
+  cardWidth: number;
+  cardHeight: number;
+  tabLeft: number;
+  tabWidth: number;
+  slopes: TabSlopes;
+  inset: number;
+  rOut?: number;
+  rC?: number;
+  rTop?: number;
+}): string {
+  const {
+    cardWidth: W,
+    cardHeight: H,
+    tabLeft: left,
+    tabWidth: width,
+    slopes: { h, sl, sr, uxl, uyl, uxr, uyr },
+    inset,
+    rOut: rO = TAB_RADII.rOut,
+    rC = TAB_RADII.rC,
+    rTop: rT = TAB_RADII.rTop,
+  } = params;
+
+  const x0 = inset;
+  const x1 = W - inset;
+  const yt = inset;
+  const yb = h + inset;
+  const yB = H - inset;
+  const tl = left + inset;
+  const tr = left + width - inset;
+
+  const n = (v: number) => Math.round(v * 100) / 100;
+  const P = (x: number, y: number) => `${n(x)} ${n(y)}`;
+  return [
+    `M ${P(x0, yB)}`,
+    `L ${P(x0, yb + rO)}`,
+    `Q ${P(x0, yb)} ${P(x0 + rO, yb)}`,
+    `L ${P(tl - rC, yb)}`,
+    `Q ${P(tl, yb)} ${P(tl + uxl * rC, yb + uyl * rC)}`,
+    `L ${P(tl + sl - uxl * rT, yt - uyl * rT)}`,
+    `Q ${P(tl + sl, yt)} ${P(tl + sl + rT, yt)}`,
+    `L ${P(tr - sr - rT, yt)}`,
+    `Q ${P(tr - sr, yt)} ${P(tr - sr + uxr * rT, yt + uyr * rT)}`,
+    `L ${P(tr - uxr * rC, yb - uyr * rC)}`,
+    `Q ${P(tr, yb)} ${P(tr + rC, yb)}`,
+    `L ${P(x1 - rO, yb)}`,
+    `Q ${P(x1, yb)} ${P(x1, yb + rO)}`,
+    `L ${P(x1, yB)}`,
+    "Z",
+  ].join(" ");
+}
+
+/**
+ * Computes G1 tangent-continuous die-cut folder SVG paths (used by AboutBook).
  */
 export function buildFolderSvgGeometry(
   viewportWidth: number,
@@ -36,15 +151,13 @@ export function buildFolderSvgGeometry(
   tabHeightOverride?: number
 ): FolderSvgMetrics {
   const tabH = tabHeightOverride ?? (desktop ? DESKTOP_TAB_HEIGHT : MOBILE_TAB_HEIGHT);
-  const slantL = desktop ? 28 : 24;
-  const slantR = desktop ? 18 : 16;
+  const slantL = desktop ? DESKTOP_SLANT_L : MOBILE_SLANT_L;
+  const slantR = desktop ? DESKTOP_SLANT_R : MOBILE_SLANT_R;
 
   const w = Math.max(120, Math.round(viewportWidth));
   const h = Math.max(tabH + 40, Math.round(viewportHeight));
 
-  const rOut = 12;
-  const rC = 13;
-  const rTop = 11;
+  const { rOut, rC, rTop } = TAB_RADII;
   const y0 = 0.5;
   const yb = tabH;
   const dy = yb - y0;
@@ -53,7 +166,6 @@ export function buildFolderSvgGeometry(
   const tw = Math.max(96, Math.min(Math.round(tabWidth), w - tx - rOut - rC - 2));
   const te = tx + tw;
 
-  // Exact unit vectors along left (up-right) and right (down-right) tab diagonals
   const lenL = Math.hypot(slantL, dy);
   const uxL = slantL / lenL;
   const uyL = -dy / lenL;
@@ -97,38 +209,49 @@ export function buildFolderSvgGeometry(
 }
 
 /**
- * Computes desktop horizontal tab lapping (~32% overlap) or mobile vertical stacking widths.
+ * Desktop: tabs lap each other left -> right, sized by measured label weight.
+ * Mobile: one column. Clamped so both concave fillets clear the card corners.
  */
 export function computeTabGeometries(
-  viewportWidth: number,
-  mobileTabWidths: number[],
-  desktop: boolean
+  containerWidth: number,
+  weights: number[],
+  desktop: boolean,
+  reach = TAB_RADII.rOut + TAB_RADII.rC + 2
 ): TabGeometry[] {
-  const count = mobileTabWidths.length;
+  const count = weights.length;
+  if (count === 0) return [];
+
+  let boxes: TabGeometry[];
   if (desktop) {
-    const leftBound = Math.max(40, Math.round(viewportWidth * 0.032));
-    const rightBound = viewportWidth - 78;
-    const usable = Math.max(540, rightBound - leftBound);
-    const totalWeight = mobileTabWidths.reduce((sum, w) => sum + w, 0);
+    const leftBound = Math.max(40, Math.round(containerWidth * 0.032));
+    const usable = Math.max(540, containerWidth - 78 - leftBound);
     const overlapRatio = 0.16;
-    const scale = usable / (totalWeight * (1 + overlapRatio / Math.max(1, count)));
+    const total = weights.reduce((sum, w) => sum + w, 0) || count;
+    const scale = usable / (total * (1 + overlapRatio / Math.max(1, count)));
 
     let cursor = leftBound;
-    return mobileTabWidths.map((w) => {
+    boxes = weights.map((w) => {
       const step = w * scale;
       const overlap = Math.min(26, Math.round(step * overlapRatio));
-      const left = Math.round(cursor);
-      const width = Math.round(step + overlap);
+      const box = { left: Math.round(cursor), width: Math.round(step + overlap) };
       cursor += step;
-      return { left, width };
+      return box;
     });
+  } else {
+    const maxW = Math.max(120, containerWidth - 54);
+    boxes = weights.map((w) => ({
+      left: 48,
+      width: Math.min(maxW, w + MOBILE_TAB_EXTRA),
+    }));
   }
 
-  const maxMobileW = Math.max(120, viewportWidth - 54);
-  return mobileTabWidths.map((mobileTabW) => ({
-    left: 48,
-    width: Math.min(maxMobileW, mobileTabW + 34),
-  }));
+  return boxes.map(({ left, width }) => {
+    const tx = Math.max(reach, left);
+    return {
+      left: tx,
+      width: Math.max(96, Math.min(width, containerWidth - tx - reach)),
+    };
+  });
 }
 
 /**
@@ -143,6 +266,7 @@ export function computeFolderTransform(params: {
   desktop: boolean;
   introStarted: boolean;
   closedStartMinY?: number | null;
+  tabHeightOverride?: number;
 }): FolderTransformResult {
   const {
     index,
@@ -153,12 +277,11 @@ export function computeFolderTransform(params: {
     desktop,
     introStarted,
     closedStartMinY,
+    tabHeightOverride,
   } = params;
 
-  const tabH = desktop ? DESKTOP_TAB_HEIGHT : MOBILE_TAB_HEIGHT;
-  const desktopBottomDock = tabH + 2;
-  const mobileTopStep = 44;
-  const mobileBottomBase = 36;
+  const tabH = tabHeightOverride ?? (desktop ? DESKTOP_TAB_HEIGHT : MOBILE_TAB_HEIGHT);
+  const desktopBottomDock = tabH + DESKTOP.dockGap;
   const perspective = desktop ? 1200 : 820;
   const isOpen = activeIndex !== null;
   const isActive = activeIndex === index;
@@ -168,15 +291,13 @@ export function computeFolderTransform(params: {
   let tilt = 0;
 
   if (!isOpen) {
-    const defaultStartY = Math.round(
-      viewportHeight * (desktop ? DESKTOP_CLOSED_START_RATIO : MOBILE_CLOSED_START_RATIO)
-    );
+    const m = desktop ? DESKTOP : MOBILE;
+    const base = Math.round(viewportHeight * m.start);
     const startY =
       closedStartMinY != null
-        ? Math.max(defaultStartY, desktop ? closedStartMinY : closedStartMinY + 24)
-        : defaultStartY;
-    const step = desktop ? 60 : 58;
-    y = Math.round(startY + index * step);
+        ? Math.max(base, desktop ? closedStartMinY : closedStartMinY + MOBILE.originGap)
+        : base;
+    y = Math.round(startY + index * m.step);
     if (isHovered) {
       y -= 10;
       tilt = desktop ? -9 : -12;
@@ -185,18 +306,18 @@ export function computeFolderTransform(params: {
     }
   } else if (desktop) {
     if (index <= activeIndex) {
-      y = 3;
+      y = DESKTOP.openTop;
     } else {
       y = viewportHeight - desktopBottomDock - (isHovered ? 4 : 0);
     }
     tilt = 0;
   } else if (index <= activeIndex) {
-    y = index * mobileTopStep;
+    y = index * MOBILE.topStep;
     tilt = 0;
   } else {
-    const belowCount = count - 1 - activeIndex;
-    const step = belowCount >= 4 ? 40 : 44;
-    y = viewportHeight - (mobileBottomBase + (count - 1 - index) * step);
+    const below = count - 1 - activeIndex;
+    const step = below >= 4 ? MOBILE.bottomStepTight : MOBILE.bottomStep;
+    y = viewportHeight - (MOBILE.bottomBase + (count - 1 - index) * step);
     tilt = 0;
   }
 
@@ -205,16 +326,16 @@ export function computeFolderTransform(params: {
     if (desktop) {
       bodyHeight = Math.max(
         180,
-        viewportHeight - tabH - 3 - (index < count - 1 ? desktopBottomDock : 0)
+        viewportHeight - tabH - DESKTOP.openTop - (index < count - 1 ? desktopBottomDock : 0)
       );
     } else {
-      const belowCount = count - 1 - index;
-      const step = belowCount >= 4 ? 40 : 44;
-      const firstBelowY =
+      const below = count - 1 - index;
+      const step = below >= 4 ? MOBILE.bottomStepTight : MOBILE.bottomStep;
+      const firstBelow =
         index < count - 1
-          ? viewportHeight - (mobileBottomBase + (count - 1 - (index + 1)) * step)
+          ? viewportHeight - (MOBILE.bottomBase + (count - 1 - (index + 1)) * step)
           : viewportHeight;
-      bodyHeight = Math.max(180, firstBelowY - (index * mobileTopStep + tabH));
+      bodyHeight = Math.max(180, firstBelow - (index * MOBILE.topStep + tabH));
     }
   }
 

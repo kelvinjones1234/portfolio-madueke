@@ -5,8 +5,10 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import {
   AnimatePresence,
@@ -20,12 +22,23 @@ import {
 import type { PortfolioProject } from "@/data/portfolio";
 import { usePortfolioContent } from "@/components/PortfolioContentContext";
 import {
-  buildFolderSvgGeometry,
+  DESKTOP_SLANT_L,
+  DESKTOP_SLANT_R,
+  DESKTOP_TAB_HEIGHT,
+  LABEL_PAD,
+  MOBILE_SLANT_L,
+  MOBILE_SLANT_R,
+  MOBILE_TAB_EXTRA,
+  MOBILE_TAB_HEIGHT,
+  TAB_RADII,
+  buildTabClipPath,
   computeFolderTransform,
   computeTabGeometries,
-  type FolderSvgMetrics,
+  computeTabSlopes,
+  supportsClipPathShape,
   type FolderTransformResult,
   type TabGeometry,
+  type TabSlopes,
 } from "@/lib/folderGeometry";
 
 export interface FolderCabinetHandle {
@@ -1824,10 +1837,40 @@ function ProjectSlides({ project }: { project: PortfolioProject }) {
 interface FolderLayoutMetric {
   project: PortfolioProject;
   tab: TabGeometry;
-  svg: FolderSvgMetrics;
   tf: FolderTransformResult;
   prevY: number;
   desktop: boolean;
+  clipOuter?: string;
+  clipInner?: string;
+}
+
+interface MeasuredFolderGeometry {
+  weights: number[];
+  containerWidth: number;
+  tabH: number;
+  sl: number;
+  sr: number;
+  rOut: number;
+  rC: number;
+  rTop: number;
+  cardSizes: Array<{ w: number; h: number }>;
+}
+
+function readCssNum(styles: CSSStyleDeclaration, name: string, fallback: number): number {
+  const value = Number.parseFloat(styles.getPropertyValue(name));
+  return Number.isNaN(value) ? fallback : value;
+}
+
+function measureLabelWidth(el: HTMLSpanElement | null): number | null {
+  if (!el) return null;
+  if (el.firstChild) {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const width = range.getBoundingClientRect().width;
+    if (width > 0) return width;
+  }
+  const rectWidth = el.getBoundingClientRect().width;
+  return rectWidth > 0 ? rectWidth : null;
 }
 
 interface FolderSheetProps {
@@ -1844,6 +1887,8 @@ interface FolderSheetProps {
   reduceMotion: boolean;
   onOpenProject: (index: number) => void;
   onHoverProject: (index: number | null) => void;
+  onRegisterSheet: (index: number, el: HTMLElement | null) => void;
+  onRegisterLabel: (index: number, el: HTMLSpanElement | null) => void;
   onRegisterTrack: (index: number, el: HTMLDivElement | null) => void;
   onTrackMouseDown: (index: number, e: React.MouseEvent<HTMLDivElement>) => void;
   onTrackClickCapture: (e: React.MouseEvent<HTMLDivElement>) => void;
@@ -1863,6 +1908,8 @@ function FolderSheet({
   reduceMotion,
   onOpenProject,
   onHoverProject,
+  onRegisterSheet,
+  onRegisterLabel,
   onRegisterTrack,
   onTrackMouseDown,
   onTrackClickCapture,
@@ -1871,6 +1918,8 @@ function FolderSheet({
   const [scopeRef, animateFrames] = useAnimate<HTMLDivElement>();
   const isActive = activeIndex === index;
   const isOpen = activeIndex !== null;
+  const isFront = isOpen && activeIndex !== null && index < activeIndex;
+  const isBack = isOpen && activeIndex !== null && index > activeIndex;
   const isHovered = hoveredIndex === index && !isActive;
 
   const { scrollXProgress } = useScroll({ container: localTrackRef });
@@ -1879,6 +1928,20 @@ function FolderSheet({
     damping: 32,
     restDelta: 0.001,
   });
+
+  const setSheetRef = useCallback(
+    (el: HTMLElement | null) => {
+      onRegisterSheet(index, el);
+    },
+    [index, onRegisterSheet]
+  );
+
+  const setLabelRef = useCallback(
+    (el: HTMLSpanElement | null) => {
+      onRegisterLabel(index, el);
+    },
+    [index, onRegisterLabel]
+  );
 
   const setTrackRef = useCallback(
     (el: HTMLDivElement | null) => {
@@ -1974,14 +2037,25 @@ function FolderSheet({
 
   return (
     <motion.section
-      className={`folder-sheet${isActive ? " is-active" : ""}${
-        isHovered ? " is-hovered" : ""
-      }`}
-      style={{
-        zIndex: (index + 1) * 10,
-        transformPerspective: m?.tf.perspective ?? 1200,
-        visibility: m ? "visible" : "hidden",
-      }}
+      ref={setSheetRef}
+      className={`folder-sheet${isActive ? " is-active" : ""}${isFront ? " is-front" : ""}${
+        isBack ? " is-back" : ""
+      }${isHovered ? " is-hovered" : ""}`}
+      aria-current={isActive ? "true" : "false"}
+      style={
+        {
+          zIndex: (index + 1) * 10,
+          transformPerspective: m?.tf.perspective ?? 1200,
+          visibility: m ? "visible" : "hidden",
+          "--i": index,
+          "--gt-l": m ? `${m.tab.left}px` : "48px",
+          "--gt-w": m ? `${m.tab.width}px` : "140px",
+          "--gt-body": m ? `${m.tf.bodyHeight}px` : "600px",
+          "--card-fill": fillColor,
+          "--card-edge": strokeColor,
+          ...(m?.clipOuter ? { "--clip-outer": m.clipOuter, "--clip-inner": m.clipInner } : {}),
+        } as React.CSSProperties
+      }
       initial={false}
       animate={{
         y: targetY,
@@ -1989,62 +2063,39 @@ function FolderSheet({
       }}
       transition={sheetTransition}
     >
-      <div
-        className="diecut-svg-layer"
-        style={
-          {
-            "--fill": fillColor,
-            "--stroke": strokeColor,
-          } as React.CSSProperties
-        }
-      >
-        {m && (
-          <svg
-            width={m.svg.width}
-            height={m.svg.height}
-            viewBox={m.svg.viewBox}
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path className="fp" d={`${m.svg.d} Z`} />
-            <path className="fs" d={m.svg.d} />
-          </svg>
-        )}
+      <div className="folder-tab">
+        <motion.button
+          type="button"
+          tabIndex={isActive ? -1 : 0}
+          onClick={() => {
+            if (!isActive) onOpenProject(index);
+          }}
+          onMouseEnter={() => {
+            if (!isActive) onHoverProject(index);
+          }}
+          onMouseLeave={() => {
+            if (hoveredIndex === index) onHoverProject(null);
+          }}
+          onBlur={() => {
+            if (hoveredIndex === index) onHoverProject(null);
+          }}
+          whileTap={!isActive ? { scale: 0.985 } : undefined}
+          className={`folder-tab-hit${project.italic ? " is-italic" : ""}`}
+          aria-label={`Open ${project.name} case study`}
+          aria-expanded={isActive}
+        >
+          <span ref={setLabelRef} className="folder-tab-name">
+            {project.name}
+          </span>
+          {isActive && (
+            <motion.span
+              layoutId="activeFolderUnderline"
+              className="folder-tab-underline"
+              transition={{ type: "spring", stiffness: 420, damping: 32 }}
+            />
+          )}
+        </motion.button>
       </div>
-
-      <motion.button
-        type="button"
-        tabIndex={0}
-        onClick={() => {
-          if (!isActive) onOpenProject(index);
-        }}
-        onMouseEnter={() => {
-          if (!isActive) onHoverProject(index);
-        }}
-        onMouseLeave={() => {
-          if (hoveredIndex === index) onHoverProject(null);
-        }}
-        onBlur={() => {
-          if (hoveredIndex === index) onHoverProject(null);
-        }}
-        whileTap={!isActive ? { scale: 0.985 } : undefined}
-        className={`folder-tab-hit${project.italic ? " is-italic" : ""}`}
-        style={m ? { left: `${m.tab.left}px`, width: `${m.tab.width}px` } : undefined}
-        aria-label={`Open ${project.name} case study`}
-        aria-expanded={isActive}
-      >
-        {/* <span className="folder-tab-index mono tnum" aria-hidden="true">
-          {String(index + 1).padStart(2, "0")}                
-        </span> */}
-        <span className="folder-tab-name">{project.name}</span>
-        {isActive && (
-          <motion.span
-            layoutId="activeFolderUnderline"
-            className="folder-tab-underline"
-            transition={{ type: "spring", stiffness: 420, damping: 32 }}
-          />
-        )}
-      </motion.button>
 
       <div
         ref={scopeRef}
@@ -2052,7 +2103,6 @@ function FolderSheet({
         onClick={() => {
           if (activeIndex === null) onOpenProject(index);
         }}
-        style={m ? { height: `${m.tf.bodyHeight}px` } : undefined}
       >
         <div
           ref={setTrackRef}
@@ -2174,7 +2224,11 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
     ref
   ) {
     const { projects } = usePortfolioContent();
+    const cabinetRef = useRef<HTMLElement | null>(null);
+    const sheetRefs = useRef<(HTMLElement | null)[]>([]);
+    const labelRefs = useRef<(HTMLSpanElement | null)[]>([]);
     const trackRefs = useRef<(HTMLDivElement | null)[]>([]);
+    const [measured, setMeasured] = useState<MeasuredFolderGeometry | null>(null);
     const dragStateRef = useRef<{
       activeTrack: HTMLDivElement | null;
       startX: number;
@@ -2252,9 +2306,83 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
     const isOpen = activeIndex !== null;
     const count = projects.length;
 
+    const registerSheet = useCallback((index: number, el: HTMLElement | null) => {
+      sheetRefs.current[index] = el;
+    }, []);
+
+    const registerLabel = useCallback((index: number, el: HTMLSpanElement | null) => {
+      labelRefs.current[index] = el;
+    }, []);
+
     const registerTrack = useCallback((index: number, el: HTMLDivElement | null) => {
       trackRefs.current[index] = el;
     }, []);
+
+    const measureGeometry = useCallback(() => {
+      const cabinetEl = cabinetRef.current;
+      if (!cabinetEl || !viewport) return;
+
+      const desktop = viewport.w > 768;
+      const styles = getComputedStyle(cabinetEl);
+      const tabH = readCssNum(styles, "--gallery-tab", desktop ? DESKTOP_TAB_HEIGHT : MOBILE_TAB_HEIGHT);
+      const sl = readCssNum(styles, "--gt-slant-l", desktop ? DESKTOP_SLANT_L : MOBILE_SLANT_L);
+      const sr = readCssNum(styles, "--gt-slant-r", desktop ? DESKTOP_SLANT_R : MOBILE_SLANT_R);
+      const rOut = readCssNum(styles, "--gt-r-out", TAB_RADII.rOut);
+      const rC = readCssNum(styles, "--gt-r-c", TAB_RADII.rC);
+      const rTop = readCssNum(styles, "--gt-r-top", TAB_RADII.rTop);
+      const containerWidth = cabinetEl.clientWidth || viewport.w;
+
+      const weights = projects.map((project, i) => {
+        const labelW = measureLabelWidth(labelRefs.current[i]);
+        return labelW !== null
+          ? labelW + LABEL_PAD
+          : Math.max(88, project.mobileTabW - MOBILE_TAB_EXTRA);
+      });
+
+      const cardSizes = projects.map((_, i) => {
+        const sheet = sheetRefs.current[i];
+        return {
+          w: sheet?.offsetWidth || containerWidth,
+          h: sheet?.offsetHeight || viewport.h,
+        };
+      });
+
+      setMeasured((prev) => {
+        if (
+          prev &&
+          prev.containerWidth === containerWidth &&
+          prev.tabH === tabH &&
+          prev.sl === sl &&
+          prev.sr === sr &&
+          prev.rOut === rOut &&
+          prev.rC === rC &&
+          prev.rTop === rTop &&
+          prev.weights.length === weights.length &&
+          prev.weights.every((w, i) => Math.abs(w - weights[i]) < 0.25) &&
+          prev.cardSizes.length === cardSizes.length &&
+          prev.cardSizes.every(
+            (s, i) => Math.abs(s.w - cardSizes[i].w) < 0.5 && Math.abs(s.h - cardSizes[i].h) < 0.5
+          )
+        ) {
+          return prev;
+        }
+        return { weights, containerWidth, tabH, sl, sr, rOut, rC, rTop, cardSizes };
+      });
+    }, [projects, viewport]);
+
+    useLayoutEffect(() => {
+      measureGeometry();
+    }, [measureGeometry]);
+
+    useEffect(() => {
+      let cancelled = false;
+      document.fonts?.ready.then(() => {
+        if (!cancelled) measureGeometry();
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [measureGeometry]);
 
     const handleTrackMouseDown = useCallback(
       (index: number, e: React.MouseEvent<HTMLDivElement>) => {
@@ -2280,24 +2408,35 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
       }
     }, []);
 
+    const slopes = useMemo<TabSlopes>(() => {
+      const desktop = (viewport?.w ?? 1200) > 768;
+      return computeTabSlopes(
+        desktop,
+        measured
+          ? { h: measured.tabH, sl: measured.sl, sr: measured.sr }
+          : undefined
+      );
+    }, [measured, viewport]);
+
     const layoutMetrics = useMemo<FolderLayoutMetric[] | null>(() => {
       if (!viewport) return null;
       const desktop = viewport.w > 768;
-      const tabGeoms = computeTabGeometries(
-        viewport.w,
-        projects.map((p) => p.mobileTabW),
-        desktop
-      );
+      const containerWidth = measured?.containerWidth ?? viewport.w;
+      const rOut = measured?.rOut ?? TAB_RADII.rOut;
+      const rC = measured?.rC ?? TAB_RADII.rC;
+      const rTop = measured?.rTop ?? TAB_RADII.rTop;
+      const weights =
+        measured && measured.weights.length === count
+          ? measured.weights
+          : projects.map((p) => Math.max(88, p.mobileTabW - MOBILE_TAB_EXTRA));
+
+      const tabGeoms = computeTabGeometries(containerWidth, weights, desktop, rOut + rC + 2);
+      const useShape = supportsClipPathShape();
 
       return projects.map((project, i) => {
         const tab = tabGeoms[i];
-        const svg = buildFolderSvgGeometry(
-          viewport.w,
-          viewport.h,
-          tab.left,
-          tab.width,
-          desktop
-        );
+        const cardW = measured?.cardSizes[i]?.w ?? containerWidth;
+        const cardH = measured?.cardSizes[i]?.h ?? viewport.h;
         const tf = computeFolderTransform({
           index: i,
           count,
@@ -2307,6 +2446,7 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
           desktop,
           introStarted,
           closedStartMinY,
+          tabHeightOverride: slopes.h,
         });
         const prevTf = computeFolderTransform({
           index: i,
@@ -2317,17 +2457,68 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
           desktop,
           introStarted: true,
           closedStartMinY,
+          tabHeightOverride: slopes.h,
         });
-        return { project, tab, svg, tf, prevY: prevTf.y, desktop };
+
+        let clipOuter: string | undefined;
+        let clipInner: string | undefined;
+        if (!useShape) {
+          clipOuter = `path("${buildTabClipPath({
+            cardWidth: cardW,
+            cardHeight: cardH,
+            tabLeft: tab.left,
+            tabWidth: tab.width,
+            slopes,
+            inset: 0,
+            rOut,
+            rC,
+            rTop,
+          })}")`;
+          clipInner = `path("${buildTabClipPath({
+            cardWidth: cardW,
+            cardHeight: cardH,
+            tabLeft: tab.left,
+            tabWidth: tab.width,
+            slopes,
+            inset: 1,
+            rOut,
+            rC,
+            rTop,
+          })}")`;
+        }
+
+        return { project, tab, tf, prevY: prevTf.y, desktop, clipOuter, clipInner };
       });
-    }, [viewport, activeIndex, prevActiveIndex, hoveredIndex, introStarted, closedStartMinY, count, projects]);
+    }, [
+      viewport,
+      measured,
+      slopes,
+      activeIndex,
+      prevActiveIndex,
+      hoveredIndex,
+      introStarted,
+      closedStartMinY,
+      count,
+      projects,
+    ]);
 
     return (
       <>
         <LayoutGroup id="folder-cabinet">
           <main
-            className={`cabinet-layer${!isOpen ? " is-home" : ""}`}
+            ref={cabinetRef}
+            className={`cabinet-layer${!isOpen ? " is-home" : " is-focused"}`}
             aria-label="Selected work"
+            style={
+              {
+                "--gallery-count": count,
+                "--gallery-front": activeIndex ?? -1,
+                "--gt-uxl": String(slopes.uxl),
+                "--gt-uyl": String(slopes.uyl),
+                "--gt-uxr": String(slopes.uxr),
+                "--gt-uyr": String(slopes.uyr),
+              } as React.CSSProperties
+            }
           >
             {projects.map((project, i) => (
               <FolderSheet
@@ -2345,6 +2536,8 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
                 reduceMotion={reduceMotion}
                 onOpenProject={onOpenProject}
                 onHoverProject={onHoverProject}
+                onRegisterSheet={registerSheet}
+                onRegisterLabel={registerLabel}
                 onRegisterTrack={registerTrack}
                 onTrackMouseDown={handleTrackMouseDown}
                 onTrackClickCapture={handleTrackClickCapture}

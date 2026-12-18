@@ -499,23 +499,116 @@ a {
 .cabinet-layer {
   position: fixed;
   inset: 0;
+  height: 100dvh;
   pointer-events: none;
   z-index: 20;
   overflow: hidden;
+
+  /* Set by the controller. */
+  --gallery-count: 6;
+  --gallery-front: -1;
+
+  /* Tab shape: one source of truth, read by the controller too. */
+  --gallery-tab: 52px;
+  --gt-slant-l: 28px;
+  --gt-slant-r: 18px;
+  --gt-r-out: 12px; /* body corners */
+  --gt-r-c: 13px; /* concave fillets where the tab meets the body */
+  --gt-r-top: 11px; /* convex corners on top of the tab */
+  --gallery-perspective: 1200px;
+}
+
+@media (max-width: 768px) {
+  .cabinet-layer {
+    --gallery-tab: 48px;
+    --gt-slant-l: 24px;
+    --gt-slant-r: 16px;
+    --gallery-perspective: 820px;
+  }
 }
 
 .folder-sheet {
+  --gt-body: 600px;
+  --gt-in: 0px;
+  --card-fill: var(--color-surface);
+  --card-edge: var(--color-border);
+
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
   height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--card-edge);
   pointer-events: none;
   transform-origin: 50% 0%;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   will-change: transform;
   contain: layout style;
+  transition: background 400ms ease;
+}
+
+/* The inner layer is the same shape inset by 1px, leaving a hairline edge. */
+.folder-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  --gt-in: 1px;
+  background: var(--card-fill);
+  transition: background 400ms ease;
+}
+
+/*
+ * The die-cut outline. Quadratic fillets meet the slanted tab edges
+ * tangentially: the --gt-u* variables are unit vectors along the diagonals
+ * (set by the controller), so each fillet starts exactly on the slope.
+ */
+.folder-sheet,
+.folder-sheet::after {
+  --x0: var(--gt-in);
+  --x1: calc(100% - var(--gt-in));
+  --yt: var(--gt-in);
+  --yb: calc(var(--gallery-tab) + var(--gt-in));
+  --yB: calc(100% - var(--gt-in));
+  --tl: calc(var(--gt-l) + var(--gt-in));
+  --tr: calc(var(--gt-l) + var(--gt-w) - var(--gt-in));
+  --sl: var(--gt-slant-l);
+  --sr: var(--gt-slant-r);
+
+  clip-path: shape(
+    from var(--x0) var(--yB),
+    line to var(--x0) calc(var(--yb) + var(--gt-r-out)),
+    curve to calc(var(--x0) + var(--gt-r-out)) var(--yb) with var(--x0) var(--yb),
+    line to calc(var(--tl) - var(--gt-r-c)) var(--yb),
+    curve to calc(var(--tl) + var(--gt-uxl) * var(--gt-r-c)) calc(var(--yb) + var(--gt-uyl) * var(--gt-r-c))
+      with var(--tl) var(--yb),
+    line to calc(var(--tl) + var(--sl) - var(--gt-uxl) * var(--gt-r-top))
+      calc(var(--yt) - var(--gt-uyl) * var(--gt-r-top)),
+    curve to calc(var(--tl) + var(--sl) + var(--gt-r-top)) var(--yt) with calc(var(--tl) + var(--sl)) var(--yt),
+    line to calc(var(--tr) - var(--sr) - var(--gt-r-top)) var(--yt),
+    curve to calc(var(--tr) - var(--sr) + var(--gt-uxr) * var(--gt-r-top))
+      calc(var(--yt) + var(--gt-uyr) * var(--gt-r-top)) with calc(var(--tr) - var(--sr)) var(--yt),
+    line to calc(var(--tr) - var(--gt-uxr) * var(--gt-r-c)) calc(var(--yb) - var(--gt-uyr) * var(--gt-r-c)),
+    curve to calc(var(--tr) + var(--gt-r-c)) var(--yb) with var(--tr) var(--yb),
+    line to calc(var(--x1) - var(--gt-r-out)) var(--yb),
+    curve to var(--x1) calc(var(--yb) + var(--gt-r-out)) with var(--x1) var(--yb),
+    line to var(--x1) var(--yB),
+    close
+  );
+}
+
+/* Fallback for browsers without clip-path: shape() — paths are computed in JS. */
+@supports not (clip-path: shape(from 0 0, line to 1px 1px)) {
+  .folder-sheet {
+    clip-path: var(--clip-outer, none);
+  }
+  .folder-sheet::after {
+    clip-path: var(--clip-inner, none);
+  }
 }
 
 .diecut-svg-layer {
@@ -547,25 +640,41 @@ a {
   transition: stroke 400ms ease;
 }
 
+.folder-tab {
+  position: relative;
+  flex: 0 0 var(--gallery-tab);
+  width: 100%;
+  height: var(--gallery-tab);
+  pointer-events: none;
+}
+
 .folder-tab-hit {
   position: absolute;
   top: 0;
-  height: var(--tab-h);
+  left: var(--gt-l);
+  width: var(--gt-w);
+  height: 100%;
   pointer-events: auto;
   cursor: pointer;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 0 20px 0 26px;
+  padding: 0 var(--gt-slant-r) 0 var(--gt-slant-l);
   font-size: clamp(24px, 2.7vw, 35px);
   font-weight: var(--font-medium);
   letter-spacing: -0.025em;
   color: #C4C2BF;
   white-space: nowrap;
   overflow: hidden;
-  text-align: left;
+  text-align: center;
   z-index: 5;
   transition: color var(--transition-fast);
+}
+
+.folder-tab-hit:focus-visible {
+  outline: 2px solid var(--color-terracotta);
+  outline-offset: -3px;
 }
 
 .folder-tab-index {
@@ -594,7 +703,7 @@ a {
   .folder-tab-hit {
     font-size: 22px;
     gap: 6px;
-    padding: 0 16px 0 24px;
+    padding: 0 var(--gt-slant-r) 0 var(--gt-slant-l);
   }
 }
 
@@ -602,7 +711,7 @@ a {
   .folder-tab-hit {
     font-size: 28px;
     gap: 8px;
-    padding: 0 18px 0 24px;
+    padding: 0 var(--gt-slant-r) 0 var(--gt-slant-l);
   }
 }
 
@@ -634,8 +743,8 @@ a {
 
 .folder-tab-underline {
   position: absolute;
-  left: 26px;
-  right: 20px;
+  left: var(--gt-slant-l);
+  right: var(--gt-slant-r);
   bottom: 7px;
   height: 2px;
   border-radius: 2px;
@@ -645,17 +754,14 @@ a {
 
 @media (max-width: 768px) {
   .folder-tab-underline {
-    left: 24px;
-    right: 18px;
     bottom: 6px;
   }
 }
 
 .folder-body {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: var(--tab-h);
+  position: relative;
+  flex: 0 0 var(--gt-body);
+  min-height: 0;
   pointer-events: none;
   display: flex;
   flex-direction: column;
