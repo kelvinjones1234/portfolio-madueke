@@ -119,9 +119,9 @@ export function computeTabGeometries(
     });
   }
 
-  const maxMobileW = Math.max(120, viewportWidth - 72);
+  const maxMobileW = Math.max(120, viewportWidth - 54);
   return mobileTabWidths.map((mobileTabW) => ({
-    left: 56,
+    left: 48,
     width: Math.min(maxMobileW, mobileTabW + 34),
   }));
 }

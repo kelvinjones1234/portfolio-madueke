@@ -121,7 +121,7 @@ export function ContactPopover({
                     <span className="status-dot" />
                     <span>Open</span>
                   </span>
-                  <span style={{ color: "var(--color-text-secondary)", fontSize: "12px" }}>
+                  <span className="popover-status-detail">
                     {status.statusDetail}
                   </span>
                 </>
@@ -131,13 +131,13 @@ export function ContactPopover({
                     <span className="status-dot" />
                     <span style={{ color: "var(--color-terracotta)" }}>Closed</span>
                   </span>
-                  <span style={{ color: "var(--color-text-secondary)", fontSize: "12px" }}>
+                  <span className="popover-status-detail">
                     {status.statusDetail}
                   </span>
                 </>
               )
             ) : (
-              <span style={{ color: "var(--color-text-secondary)", fontSize: "12px" }}>
+              <span className="popover-status-detail">
                 {BRAND.location}
               </span>
             )}
@@ -245,15 +245,12 @@ export function ContactPopover({
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "6px", padding: "0 2px" }}>
-              <p style={{ fontSize: "16px", lineHeight: 1.35, color: "var(--color-text-primary)" }}>
+              <p className="popover-availability">
                 {BRAND.availabilityTitle}
                 <br />
                 {BRAND.availabilitySubtitle}
               </p>
-              <p
-                className="tnum mono"
-                style={{ fontSize: "12px", lineHeight: 1.45, color: "var(--color-text-secondary)" }}
-              >
+              <p className="popover-rate tnum mono">
                 {BRAND.rateLine1}
                 <br />
                 {BRAND.rateLine2}
@@ -279,6 +276,7 @@ export function ContactPopover({
               >
                 <span>{BRAND.email}</span>
                 <span
+                  className="popover-copy-badge"
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -286,7 +284,6 @@ export function ContactPopover({
                     color: copiedEmail
                       ? "var(--color-terracotta)"
                       : "var(--color-text-secondary)",
-                    fontSize: "12px",
                   }}
                 >
                   <span className="mono">{copiedEmail ? "Copied ✓" : "Copy"}</span>

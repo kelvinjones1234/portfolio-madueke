@@ -189,7 +189,7 @@ export function AboutBook({
     };
   }, [updateTimeline]);
 
-  const tabX = shellSize && shellSize.w > 768 ? 54 : 56;
+  const tabX = shellSize && shellSize.w > 768 ? 54 : 48;
   const folderSvg = useMemo(() => {
     if (!shellSize) return null;
     const desktop = shellSize.w > 768;

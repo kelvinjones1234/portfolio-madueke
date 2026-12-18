@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Madueke — Designer",
   description:
-    "Madueke — generalist designer helping ambitious founders bring ideas, products and brands to life from 0→1.",
+    "Madueke — generalist designer helping ambitious founders bring ideas and products to life from 0→1.",
 };
 
 export const viewport: Viewport = {

@@ -707,7 +707,7 @@
               <div class="book-content">
                 <div class="book-section bio">
                   <div class="bio-head">
-                    <h2 class="bio-title">I’m Maciej</h2>
+                    <h2 class="bio-title">I’m Madueke</h2>
                     <span class="mono" style="font-size:12px; color:var(--fog);">pronounced “much-yay”</span>
                   </div>
                   <h2>I’m a generalist designer based in Helsinki. I started my studio in 2010 after graduating in graphic design, with a simple belief that software, no matter how complex, doesn’t deserve to be boring.</h2>
@@ -783,7 +783,7 @@
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5.5" y="5.5" width="8" height="8" rx="1.8" /><path d="M10.5 5.5V3.8A1.3 1.3 0 0 0 9.2 2.5H3.8A1.3 1.3 0 0 0 2.5 3.8v5.4a1.3 1.3 0 0 0 1.3 1.3h1.7" /></svg>
           </span>
         </button>
-        <a href="https://x.com/spaceape" target="_blank" rel="noopener noreferrer" class="pill-action pill-graphite" style="justify-content:flex-start;"><span>x.com/spaceape →</span></a>
+        <a href="https://x.com/madueke" target="_blank" rel="noopener noreferrer" class="pill-action pill-graphite" style="justify-content:flex-start;"><span>x.com/madueke →</span></a>
       </div>
     </div>
 
