@@ -17,7 +17,8 @@ import {
   useSpring,
   stagger,
 } from "framer-motion";
-import { PROJECTS, type PortfolioProject } from "@/data/portfolio";
+import type { PortfolioProject } from "@/data/portfolio";
+import { usePortfolioContent } from "@/components/PortfolioContentContext";
 import {
   buildFolderSvgGeometry,
   computeFolderTransform,
@@ -90,6 +91,59 @@ function WalletConnectMark({ width, height }: { width: number; height: number })
 }
 
 function ProjectSlides({ project }: { project: PortfolioProject }) {
+  if (project.slides && project.slides.length > 0) {
+    return (
+      <>
+        {project.slides.map((slide, idx) => (
+          <div
+            key={`${slide.url}-${idx}`}
+            className={`gallery-frame ${slide.layout === "portrait" ? "frame-portrait" : "frame-wide"}`}
+            style={{ "--i": idx } as React.CSSProperties}
+          >
+            <div
+              className="frame-inner"
+              style={{
+                background: "#141519",
+                position: "relative",
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={slide.url}
+                alt={slide.caption || project.name}
+                draggable={false}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                }}
+              />
+              {slide.caption && (
+                <div
+                  className="mono"
+                  style={{
+                    position: "absolute",
+                    left: "12px",
+                    bottom: "12px",
+                    padding: "5px 10px",
+                    borderRadius: "8px",
+                    background: "rgba(18, 19, 24, 0.82)",
+                    color: "#F2F0ED",
+                    fontSize: "11px",
+                    border: "1px solid rgba(255, 255, 255, 0.08)",
+                  }}
+                >
+                  {slide.caption}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </>
+    );
+  }
+
   if (project.id === "walletconnect") {
     return (
       <>
@@ -1607,107 +1661,163 @@ function ProjectSlides({ project }: { project: PortfolioProject }) {
     );
   }
 
-  // Opera
-  return (
-    <>
-      <div className="gallery-frame frame-wide" style={{ "--i": 0 } as React.CSSProperties}>
-        <div
-          className="frame-inner"
-          style={{ background: "#181B1F", border: "1px solid #353940", color: "#F2F2F3" }}
-        >
+  if (project.id === "opera") {
+    return (
+      <>
+        <div className="gallery-frame frame-wide" style={{ "--i": 0 } as React.CSSProperties}>
           <div
+            className="frame-inner"
+            style={{ background: "#181B1F", border: "1px solid #353940", color: "#F2F2F3" }}
+          >
+            <div
+              style={{
+                height: "34px",
+                background: "#23272C",
+                padding: "0 14px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <div style={{ display: "flex", gap: "6px" }}>
+                <span style={{ width: "9px", height: "9px", borderRadius: "64px", background: "#FF5F56" }} />
+                <span style={{ width: "9px", height: "9px", borderRadius: "64px", background: "#FFBD2E" }} />
+                <span style={{ width: "9px", height: "9px", borderRadius: "64px", background: "#27C93F" }} />
+              </div>
+              <span className="mono" style={{ fontSize: "11px", color: "#858893" }}>
+                opera://reborn-macos
+              </span>
+              <span style={{ width: "30px" }} />
+            </div>
+            <div style={{ flex: 1, display: "flex" }}>
+              <div
+                style={{
+                  width: "46px",
+                  background: "#121417",
+                  borderRight: "1px solid #2A2E34",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  paddingTop: "14px",
+                  gap: "12px",
+                }}
+              >
+                <span
+                  style={{
+                    width: "16px",
+                    height: "16px",
+                    borderRadius: "64px",
+                    border: "2.5px solid #FF1B2D",
+                  }}
+                />
+                <span style={{ width: "14px", height: "14px", borderRadius: "4px", background: "#383A42" }} />
+                <span style={{ width: "14px", height: "14px", borderRadius: "4px", background: "#383A42" }} />
+              </div>
+              <div
+                style={{
+                  flex: 1,
+                  padding: "22px",
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3,1fr)",
+                  gap: "12px",
+                  alignContent: "center",
+                }}
+              >
+                {["Speed Dial", "WhatsApp", "Messenger", "Telegram", "News", "Bookmarks"].map((t) => (
+                  <div
+                    key={t}
+                    style={{
+                      padding: "18px 14px",
+                      borderRadius: "12px",
+                      background: "#25262D",
+                      border: "1px solid #383A42",
+                      fontSize: "13px",
+                    }}
+                  >
+                    {t}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="gallery-frame frame-portrait" style={{ "--i": 1 } as React.CSSProperties}>
+          <div
+            className="frame-inner"
             style={{
-              height: "34px",
-              background: "#23272C",
-              padding: "0 14px",
-              display: "flex",
-              alignItems: "center",
+              background: "#14171A",
+              padding: "22px",
               justifyContent: "space-between",
+              color: "#F2F2F3",
             }}
           >
-            <div style={{ display: "flex", gap: "6px" }}>
-              <span style={{ width: "9px", height: "9px", borderRadius: "64px", background: "#FF5F56" }} />
-              <span style={{ width: "9px", height: "9px", borderRadius: "64px", background: "#FFBD2E" }} />
-              <span style={{ width: "9px", height: "9px", borderRadius: "64px", background: "#27C93F" }} />
-            </div>
+            <span style={{ fontSize: "24px", fontStyle: "italic", color: "#FF1B2D" }}>Opera</span>
+            <p style={{ fontSize: "16px", lineHeight: 1.4 }}>
+              Integrated sidebar messengers &amp; dark-mode macOS chrome designed from the ground up.
+            </p>
             <span className="mono" style={{ fontSize: "11px", color: "#858893" }}>
-              opera://reborn-macos
+              CODENAME “REBORN”
             </span>
-            <span style={{ width: "30px" }} />
-          </div>
-          <div style={{ flex: 1, display: "flex" }}>
-            <div
-              style={{
-                width: "46px",
-                background: "#121417",
-                borderRight: "1px solid #2A2E34",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                paddingTop: "14px",
-                gap: "12px",
-              }}
-            >
-              <span
-                style={{
-                  width: "16px",
-                  height: "16px",
-                  borderRadius: "64px",
-                  border: "2.5px solid #FF1B2D",
-                }}
-              />
-              <span style={{ width: "14px", height: "14px", borderRadius: "4px", background: "#383A42" }} />
-              <span style={{ width: "14px", height: "14px", borderRadius: "4px", background: "#383A42" }} />
-            </div>
-            <div
-              style={{
-                flex: 1,
-                padding: "22px",
-                display: "grid",
-                gridTemplateColumns: "repeat(3,1fr)",
-                gap: "12px",
-                alignContent: "center",
-              }}
-            >
-              {["Speed Dial", "WhatsApp", "Messenger", "Telegram", "News", "Bookmarks"].map((t) => (
-                <div
-                  key={t}
-                  style={{
-                    padding: "18px 14px",
-                    borderRadius: "12px",
-                    background: "#25262D",
-                    border: "1px solid #383A42",
-                    fontSize: "13px",
-                  }}
-                >
-                  {t}
-                </div>
-              ))}
-            </div>
           </div>
         </div>
-      </div>
+      </>
+    );
+  }
 
-      <div className="gallery-frame frame-portrait" style={{ "--i": 1 } as React.CSSProperties}>
-        <div
-          className="frame-inner"
-          style={{
-            background: "#14171A",
-            padding: "22px",
-            justifyContent: "space-between",
-            color: "#F2F2F3",
-          }}
-        >
-          <span style={{ fontSize: "24px", fontStyle: "italic", color: "#FF1B2D" }}>Opera</span>
-          <p style={{ fontSize: "16px", lineHeight: 1.4 }}>
-            Integrated sidebar messengers &amp; dark-mode macOS chrome designed from the ground up.
-          </p>
-          <span className="mono" style={{ fontSize: "11px", color: "#858893" }}>
-            CODENAME “REBORN”
+  // Generic showcase card for projects added in the admin without custom image slides
+  return (
+    <div className="gallery-frame frame-wide" style={{ "--i": 0 } as React.CSSProperties}>
+      <div
+        className="frame-inner"
+        style={{
+          background: project.bg,
+          border: `1px solid ${project.bd}`,
+          padding: "28px",
+          justifyContent: "space-between",
+          color: "#F2F0ED",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span className="mono" style={{ fontSize: "12px", color: "#A1A0A0" }}>
+            {project.position}
+          </span>
+          <span className="mono" style={{ fontSize: "12px", color: "#A1A0A0" }}>
+            {project.time}
           </span>
         </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "520px" }}>
+          <h3
+            style={{
+              fontSize: "clamp(28px, 3.2vw, 42px)",
+              fontWeight: 600,
+              letterSpacing: "-0.03em",
+              fontStyle: project.italic ? "italic" : "normal",
+            }}
+          >
+            {project.name}
+          </h3>
+          <p style={{ fontSize: "14px", lineHeight: 1.5, color: "#C4C2BF" }}>{project.scope}</p>
+        </div>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          {project.tags.map((tag) => (
+            <span
+              key={tag}
+              className="mono"
+              style={{
+                padding: "4px 10px",
+                borderRadius: "64px",
+                border: `1px solid ${project.bd}`,
+                fontSize: "11px",
+                color: "#C4C2BF",
+              }}
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -1923,9 +2033,9 @@ function FolderSheet({
         aria-label={`Open ${project.name} case study`}
         aria-expanded={isActive}
       >
-        <span className="folder-tab-index mono tnum" aria-hidden="true">
-          {String(index + 1).padStart(2, "0")}
-        </span>
+        {/* <span className="folder-tab-index mono tnum" aria-hidden="true">
+          {String(index + 1).padStart(2, "0")}                
+        </span> */}
         <span className="folder-tab-name">{project.name}</span>
         {isActive && (
           <motion.span
@@ -2063,6 +2173,7 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
     },
     ref
   ) {
+    const { projects } = usePortfolioContent();
     const trackRefs = useRef<(HTMLDivElement | null)[]>([]);
     const dragStateRef = useRef<{
       activeTrack: HTMLDivElement | null;
@@ -2136,10 +2247,10 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);
       };
-    }, []);
+    }, [projects.length]);
 
     const isOpen = activeIndex !== null;
-    const count = PROJECTS.length;
+    const count = projects.length;
 
     const registerTrack = useCallback((index: number, el: HTMLDivElement | null) => {
       trackRefs.current[index] = el;
@@ -2174,11 +2285,11 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
       const desktop = viewport.w > 768;
       const tabGeoms = computeTabGeometries(
         viewport.w,
-        PROJECTS.map((p) => p.mobileTabW),
+        projects.map((p) => p.mobileTabW),
         desktop
       );
 
-      return PROJECTS.map((project, i) => {
+      return projects.map((project, i) => {
         const tab = tabGeoms[i];
         const svg = buildFolderSvgGeometry(
           viewport.w,
@@ -2209,7 +2320,7 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
         });
         return { project, tab, svg, tf, prevY: prevTf.y, desktop };
       });
-    }, [viewport, activeIndex, prevActiveIndex, hoveredIndex, introStarted, closedStartMinY, count]);
+    }, [viewport, activeIndex, prevActiveIndex, hoveredIndex, introStarted, closedStartMinY, count, projects]);
 
     return (
       <>
@@ -2218,7 +2329,7 @@ export const FolderCabinet = forwardRef<FolderCabinetHandle, FolderCabinetProps>
             className={`cabinet-layer${!isOpen ? " is-home" : ""}`}
             aria-label="Selected work"
           >
-            {PROJECTS.map((project, i) => (
+            {projects.map((project, i) => (
               <FolderSheet
                 key={project.id}
                 project={project}

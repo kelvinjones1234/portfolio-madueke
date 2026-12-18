@@ -1,0 +1,48 @@
+// Portfolio content. The admin panel reads and writes these tables.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Single row (id = 1) holding the brand/profile block.
+model SiteSettings {
+  id        Int      @id @default(1)
+  brand     Json
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+model Project {
+  id            String            @id
+  sortOrder     Int
+  name          String
+  italic        Boolean           @default(false)
+  bg            String
+  bd            String
+  mobileTabW    Int               @default(140)
+  scope         String
+  position      String
+  time          String
+  tags          String[]
+  links         Json
+  collaborators Json
+  slides        Json              @default("[]")
+  updatedAt     DateTime          @default(now()) @updatedAt
+  experiences   ExperienceEntry[]
+}
+
+model ExperienceEntry {
+  id        Int      @id @default(autoincrement())
+  sortOrder Int
+  period    String
+  company   String
+  role      String
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  span      Int      @default(1)
+  updatedAt DateTime @default(now()) @updatedAt
+}

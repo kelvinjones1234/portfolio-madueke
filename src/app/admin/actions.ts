@@ -2,12 +2,23 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { SESSION_COOKIE, adminPassword, expectedSessionToken, safeEqual } from "@/lib/adminAuth";
 import { requireAdmin } from "@/lib/adminSession";
-import { readContent, writeContent, type SiteBrand } from "@/lib/contentStore";
+import {
+  createProject,
+  deleteProject,
+  moveProject,
+  readContent,
+  replaceExperience,
+  updateBrand,
+  updateProject,
+  type SiteBrand,
+} from "@/lib/contentStore";
+import { PORTFOLIO_CACHE_TAG } from "@/lib/portfolioData";
 import { deleteAsset as removeAsset, saveAsset } from "@/lib/assetStore";
-import type { PortfolioProject, ProjectId } from "@/data/portfolio";
+import { prisma } from "@/lib/db";
+import type { ExperienceEntry, PortfolioProject, ProjectSlide } from "@/data/portfolio";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -28,7 +39,9 @@ function getRequired(fd: FormData, key: string, label: string): string {
 }
 
 function getInt(fd: FormData, key: string, label: string, min: number, max: number): number {
-  const n = Number(getText(fd, key));
+  const raw = getText(fd, key);
+  if (!raw) throw new Error(`${label} is required.`);
+  const n = Number(raw);
   if (!Number.isInteger(n) || n < min || n > max) {
     throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
   }
@@ -67,7 +80,34 @@ function getLinks(fd: FormData, key: string, label: string): { label: string; hr
     });
 }
 
+/** One "/uploads/... | Optional caption | wide|portrait" per line. */
+function getSlides(fd: FormData, key: string, label: string): ProjectSlide[] {
+  return getText(fd, key)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line, i) => {
+      const [rawUrl, rawCaption, rawLayout] = line.split("|").map((s) => s.trim());
+      if (!rawUrl || !/^(https?:\/\/|\/)/.test(rawUrl)) {
+        throw new Error(`${label} line ${i + 1}: URL must start with / or https://.`);
+      }
+      const layout = rawLayout === "portrait" ? "portrait" : "wide";
+      const slide: ProjectSlide = { url: rawUrl, layout };
+      if (rawCaption) slide.caption = rawCaption;
+      return slide;
+    });
+}
+
+function slugifyId(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+}
+
 function revalidateSite() {
+  updateTag(PORTFOLIO_CACHE_TAG);
   revalidatePath("/", "layout");
   revalidatePath("/admin", "layout");
 }
@@ -76,13 +116,14 @@ function revalidateSite() {
 
 export async function login(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const pw = adminPassword();
-  if (!pw) return fail("Admin is not configured. Set ADMIN_PASSWORD in .env.local and restart.");
+  if (!pw) return fail("Admin is not configured. Set ADMIN_PASSWORD in .env and restart.");
 
   const attempt = getText(fd, "password");
   if (!attempt || !safeEqual(attempt, pw)) return fail("Wrong password.");
 
   const token = await expectedSessionToken();
-  (await cookies()).set(SESSION_COOKIE, token as string, {
+  if (!token) return fail("Admin is not configured. Set ADMIN_PASSWORD in .env and restart.");
+  (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "strict",
     secure: process.env.NODE_ENV === "production",
@@ -105,6 +146,13 @@ export async function saveProfile(_prev: ActionState, fd: FormData): Promise<Act
     const content = await readContent();
     const b = content.brand;
 
+    const timezone = getRequired(fd, "timezone", "Timezone");
+    try {
+      new Intl.DateTimeFormat("en-GB", { timeZone: timezone });
+    } catch {
+      throw new Error(`"${timezone}" is not a valid IANA timezone (e.g. Africa/Lagos, Europe/Helsinki).`);
+    }
+
     const brand: SiteBrand = {
       ...b,
       name: getRequired(fd, "name", "Name"),
@@ -115,7 +163,7 @@ export async function saveProfile(_prev: ActionState, fd: FormData): Promise<Act
       subtitle: getText(fd, "subtitle"),
       city: getRequired(fd, "city", "City"),
       location: getRequired(fd, "location", "Location"),
-      timezone: getRequired(fd, "timezone", "Timezone"),
+      timezone,
       timezoneLabel: getRequired(fd, "timezoneLabel", "Timezone label"),
       studioHours: {
         openHour: getInt(fd, "openHour", "Opening hour", 0, 23),
@@ -128,11 +176,10 @@ export async function saveProfile(_prev: ActionState, fd: FormData): Promise<Act
       heroHeadlineLine2: getRequired(fd, "heroHeadlineLine2", "Headline line 2"),
       shortBio: getRequired(fd, "shortBio", "Short bio"),
       availabilityTitle: getRequired(fd, "availabilityTitle", "Availability title"),
-      availabilitySubtitle: getRequired(fd, "availabilitySubtitle", "Availability subtitle"),
-      rateLine1: getRequired(fd, "rateLine1", "Rate line 1"),
-      rateLine2: getRequired(fd, "rateLine2", "Rate line 2"),
-      engagementTerms: getRequired(fd, "engagementTerms", "Engagement terms"),
-      // Paragraphs are separated by blank lines.
+      availabilitySubtitle: getText(fd, "availabilitySubtitle"),
+      rateLine1: getText(fd, "rateLine1"),
+      rateLine2: getText(fd, "rateLine2"),
+      engagementTerms: getText(fd, "engagementTerms"),
       bioParagraphs: getText(fd, "bioParagraphs")
         .split(/\n\s*\n/)
         .map((p) => p.trim())
@@ -143,7 +190,7 @@ export async function saveProfile(_prev: ActionState, fd: FormData): Promise<Act
       throw new Error("Closing hour must be after opening hour.");
     }
 
-    await writeContent({ ...content, brand });
+    await updateBrand(brand);
     revalidateSite();
     return ok("Profile saved.");
   } catch (e) {
@@ -153,40 +200,79 @@ export async function saveProfile(_prev: ActionState, fd: FormData): Promise<Act
 
 /* ---------- projects ---------- */
 
+function parseProjectFields(fd: FormData): Omit<PortfolioProject, "id"> {
+  return {
+    name: getRequired(fd, "name", "Name"),
+    italic: fd.get("italic") === "on",
+    bg: getHex(fd, "bg", "Background colour"),
+    bd: getHex(fd, "bd", "Border colour"),
+    mobileTabW: getInt(fd, "mobileTabW", "Mobile tab width", 40, 400),
+    scope: getRequired(fd, "scope", "Scope"),
+    position: getRequired(fd, "position", "Position"),
+    time: getRequired(fd, "time", "Time"),
+    tags: getText(fd, "tags")
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean),
+    links: getLinks(fd, "links", "Links"),
+    collaborators: getLinks(fd, "collaborators", "Collaborators"),
+    slides: getSlides(fd, "slides", "Slides"),
+  };
+}
+
 export async function saveProject(_prev: ActionState, fd: FormData): Promise<ActionState> {
   try {
     await requireAdmin();
-    const content = await readContent();
-    const id = getText(fd, "id") as ProjectId;
-    const index = content.projects.findIndex((p) => p.id === id);
-    if (index === -1) throw new Error("Unknown project.");
+    const id = getRequired(fd, "id", "Project ID");
+    const existing = await prisma.project.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) throw new Error("Unknown project.");
 
-    const project: PortfolioProject = {
-      ...content.projects[index],
-      name: getRequired(fd, "name", "Name"),
-      italic: fd.get("italic") === "on",
-      bg: getHex(fd, "bg", "Background colour"),
-      bd: getHex(fd, "bd", "Border colour"),
-      mobileTabW: getInt(fd, "mobileTabW", "Mobile tab width", 40, 400),
-      scope: getRequired(fd, "scope", "Scope"),
-      position: getRequired(fd, "position", "Position"),
-      time: getRequired(fd, "time", "Time"),
-      tags: getText(fd, "tags")
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
-      links: getLinks(fd, "links", "Links"),
-      collaborators: getLinks(fd, "collaborators", "Collaborators"),
-    };
-
-    const projects = [...content.projects];
-    projects[index] = project;
-    await writeContent({ ...content, projects });
+    const data = parseProjectFields(fd);
+    await updateProject(id, data);
     revalidateSite();
-    return ok(`${project.name} saved.`);
+    return ok(`${data.name} saved.`);
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Could not save.");
   }
+}
+
+export async function createProjectAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    await requireAdmin();
+    const data = parseProjectFields(fd);
+    const rawSlug = getText(fd, "id") || data.name;
+    const id = slugifyId(rawSlug);
+    if (!id) throw new Error("Provide a valid project name or slug ID.");
+
+    const existing = await prisma.project.findUnique({ where: { id }, select: { id: true } });
+    if (existing) throw new Error(`A project with ID "${id}" already exists.`);
+
+    await createProject({ id, ...data });
+    revalidateSite();
+    return ok(`${data.name} created.`);
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Could not create project.");
+  }
+}
+
+export async function deleteProjectAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    await requireAdmin();
+    const id = getRequired(fd, "id", "Project ID");
+    await deleteProject(id);
+    revalidateSite();
+    return ok("Project deleted.");
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Could not delete project.");
+  }
+}
+
+export async function moveProjectAction(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const id = getRequired(fd, "id", "Project ID");
+  const direction = getText(fd, "direction") === "up" ? "up" : "down";
+  await moveProject(id, direction);
+  revalidateSite();
 }
 
 /* ---------- experience ---------- */
@@ -194,24 +280,28 @@ export async function saveProject(_prev: ActionState, fd: FormData): Promise<Act
 export async function saveExperience(_prev: ActionState, fd: FormData): Promise<ActionState> {
   try {
     await requireAdmin();
-    const content = await readContent();
-    const validIds = new Set<string>(content.projects.map((p) => p.id));
+    const count = getInt(fd, "rowCount", "Row count", 0, 100);
+    const projectRows = await prisma.project.findMany({ select: { id: true } });
+    const validIds = new Set<string>(projectRows.map((p) => p.id));
 
-    const experience = content.experience.map((row, i) => {
+    const experience: ExperienceEntry[] = [];
+    const jobYearsSpan: number[] = [];
+
+    for (let i = 0; i < count; i++) {
       const projectRaw = getText(fd, `projectId_${i}`);
-      if (projectRaw && !validIds.has(projectRaw)) throw new Error(`Row ${i + 1}: unknown project.`);
-      return {
+      if (projectRaw && !validIds.has(projectRaw)) {
+        throw new Error(`Row ${i + 1}: unknown project.`);
+      }
+      experience.push({
         period: getRequired(fd, `period_${i}`, `Row ${i + 1} period`),
         company: getRequired(fd, `company_${i}`, `Row ${i + 1} company`),
         role: getRequired(fd, `role_${i}`, `Row ${i + 1} role`),
-        projectId: (projectRaw || null) as ProjectId | null,
-      };
-    });
-    const jobYearsSpan = content.experience.map((_, i) =>
-      getInt(fd, `span_${i}`, `Row ${i + 1} span`, 1, 10),
-    );
+        projectId: projectRaw || null,
+      });
+      jobYearsSpan.push(getInt(fd, `span_${i}`, `Row ${i + 1} span`, 1, 10));
+    }
 
-    await writeContent({ ...content, experience, jobYearsSpan });
+    await replaceExperience(experience, jobYearsSpan);
     revalidateSite();
     return ok("Experience saved.");
   } catch (e) {
@@ -221,6 +311,8 @@ export async function saveExperience(_prev: ActionState, fd: FormData): Promise<
 
 /* ---------- assets ---------- */
 
+const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|svg)$/i;
+
 export async function uploadAsset(_prev: ActionState, fd: FormData): Promise<ActionState> {
   try {
     await requireAdmin();
@@ -228,9 +320,28 @@ export async function uploadAsset(_prev: ActionState, fd: FormData): Promise<Act
     if (!(file instanceof File) || file.size === 0) throw new Error("Choose a file first.");
     const asset = await saveAsset(file);
     revalidatePath("/admin/assets");
-    return ok(`Uploaded ${asset.name}. Copy its URL from the list.`);
+    revalidatePath("/admin/projects");
+    return ok(`Uploaded ${asset.name}.`);
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Upload failed.");
+  }
+}
+
+export async function uploadProjectImageAction(
+  fd: FormData,
+): Promise<{ ok: true; url: string; name: string } | { ok: false; message: string }> {
+  try {
+    await requireAdmin();
+    const file = fd.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new Error("Choose an image first.");
+    if (!IMAGE_EXT_RE.test(file.name)) {
+      throw new Error("Only PNG, JPG, GIF, WebP, or SVG images are allowed.");
+    }
+    const asset = await saveAsset(file);
+    revalidatePath("/admin/assets");
+    return { ok: true, url: asset.url, name: asset.name };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Upload failed." };
   }
 }
 
@@ -239,6 +350,7 @@ export async function deleteAsset(_prev: ActionState, fd: FormData): Promise<Act
     await requireAdmin();
     await removeAsset(getRequired(fd, "name", "File name"));
     revalidatePath("/admin/assets");
+    revalidatePath("/admin/projects");
     return ok("File deleted.");
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Delete failed.");

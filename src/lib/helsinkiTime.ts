@@ -10,17 +10,30 @@ export interface HelsinkiParts {
   statusDetail: string;
 }
 
-const helsinkiFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: BRAND.timezone,
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  weekday: "short",
-  hour12: false,
-});
+export function formatTimezoneLabel(timezone: string, city: string): string {
+  if (timezone === "Africa/Lagos") return "WAT";
+  return city;
+}
 
-export function getHelsinkiTime(): HelsinkiParts {
-  const parts = helsinkiFormatter.formatToParts(new Date());
+export const CLOCK_TIMEZONE_LABEL = formatTimezoneLabel(BRAND.timezone, BRAND.city);
+
+export interface StudioTimeConfig {
+  timezone: string;
+  city: string;
+  studioHours: { openHour: number; closeHour: number };
+}
+
+export function getStudioTime(config: StudioTimeConfig = BRAND): HelsinkiParts {
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: config.timezone,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    weekday: "short",
+    hour12: false,
+  });
+
+  const parts = formatter.formatToParts(new Date());
   const pick = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((p) => p.type === type)?.value ?? "00";
 
@@ -31,35 +44,39 @@ export function getHelsinkiTime(): HelsinkiParts {
 
   const isWeekday = weekday !== "Sat" && weekday !== "Sun";
   const isOpen =
-    isWeekday && hour >= BRAND.studioHours.openHour && hour < BRAND.studioHours.closeHour;
+    isWeekday && hour >= config.studioHours.openHour && hour < config.studioHours.closeHour;
 
   let statusDetail: string;
   if (isOpen) {
-    const remaining = Math.max(1, BRAND.studioHours.closeHour - hour);
-    statusDetail = `Closes in ${remaining}h`;
+    statusDetail = "Open round the clock";
   } else {
     let days = 0;
-    if (weekday === "Fri" && hour >= BRAND.studioHours.closeHour) days = 3;
+    if (weekday === "Fri" && hour >= config.studioHours.closeHour) days = 3;
     else if (weekday === "Sat") days = 2;
     else if (weekday === "Sun") days = 1;
-    else if (hour >= BRAND.studioHours.closeHour) days = 1;
+    else if (hour >= config.studioHours.closeHour) days = 1;
 
     const hrs = Math.max(
       1,
-      Math.ceil(days * 24 + BRAND.studioHours.openHour - (hour + minute / 60))
+      Math.ceil(days * 24 + config.studioHours.openHour - (hour + minute / 60)),
     );
     statusDetail = `Opens in ${hrs} hour${hrs === 1 ? "" : "s"}`;
   }
 
+  const tzLabel = formatTimezoneLabel(config.timezone, config.city);
   return {
     hour,
     minute,
     second,
     weekday,
-    clockLabel: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")} ${BRAND.city}`,
+    clockLabel: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")} ${tzLabel}`,
     isOpen,
     statusDetail,
   };
+}
+
+export function getHelsinkiTime(): HelsinkiParts {
+  return getStudioTime(BRAND);
 }
 
 export async function copyToClipboard(value: string): Promise<boolean> {

@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { MotionConfig } from "framer-motion";
-import { PROJECTS, type ProjectId } from "@/data/portfolio";
+import type { ProjectId } from "@/data/portfolio";
+import type { SiteContent } from "@/lib/contentStore";
 import { AboutBook } from "@/components/AboutBook";
 import { ContactPopover, type ContactView } from "@/components/ContactPopover";
 import { FolderCabinet, type FolderCabinetHandle } from "@/components/FolderCabinet";
 import { HeroBackdrop } from "@/components/HeroBackdrop";
-
-const COUNT = PROJECTS.length;
+import { PortfolioContentProvider, usePortfolioContent } from "@/components/PortfolioContentContext";
 
 function subscribeReducedMotion(onChange: () => void) {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -24,7 +24,19 @@ function getReducedMotionServerSnapshot() {
   return false;
 }
 
-export function PortfolioShell() {
+export function PortfolioShell({ content }: { content?: SiteContent }) {
+  const defaultContent = usePortfolioContent();
+  const resolved = content ?? defaultContent;
+  return (
+    <PortfolioContentProvider content={resolved}>
+      <PortfolioShellInner />
+    </PortfolioContentProvider>
+  );
+}
+
+function PortfolioShellInner() {
+  const { projects } = usePortfolioContent();
+  const count = projects.length;
   const [viewport, setViewport] = useState<{ w: number; h: number } | null>(null);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [prevActiveIndex, setPrevActiveIndex] = useState<number | null>(null);
@@ -108,10 +120,10 @@ export function PortfolioShell() {
 
   const openProjectById = useCallback(
     (projectId: ProjectId) => {
-      const idx = PROJECTS.findIndex((p) => p.id === projectId);
+      const idx = projects.findIndex((p) => p.id === projectId);
       if (idx !== -1) openProject(idx);
     },
-    [openProject]
+    [openProject, projects]
   );
 
   const openContact = useCallback((view: ContactView = "main") => {
@@ -222,13 +234,15 @@ export function PortfolioShell() {
       if (aboutOpen || contactOpen) return;
 
       if (e.key === "ArrowDown") {
+        if (count === 0) return;
         e.preventDefault();
         flashKey("ArrowDown");
-        openProject(activeIndex === null ? 0 : (activeIndex + 1) % COUNT);
+        openProject(activeIndex === null ? 0 : (activeIndex + 1) % count);
       } else if (e.key === "ArrowUp") {
+        if (count === 0) return;
         e.preventDefault();
         flashKey("ArrowUp");
-        openProject(activeIndex === null ? COUNT - 1 : (activeIndex - 1 + COUNT) % COUNT);
+        openProject(activeIndex === null ? count - 1 : (activeIndex - 1 + count) % count);
       } else if (e.key === "ArrowRight" && activeIndex !== null) {
         e.preventDefault();
         flashKey("ArrowRight");
@@ -249,6 +263,7 @@ export function PortfolioShell() {
     closeAbout,
     closeContact,
     closeProject,
+    count,
     flashKey,
     openProject,
   ]);
@@ -258,13 +273,13 @@ export function PortfolioShell() {
       flashKey(key);
       if (key === "ArrowLeft") cabinetRef.current?.stepGallery(-1);
       else if (key === "ArrowRight") cabinetRef.current?.stepGallery(1);
-      else if (key === "ArrowUp" && activeIndex !== null) {
-        openProject((activeIndex - 1 + COUNT) % COUNT);
-      } else if (key === "ArrowDown" && activeIndex !== null) {
-        openProject((activeIndex + 1) % COUNT);
+      else if (key === "ArrowUp" && activeIndex !== null && count > 0) {
+        openProject((activeIndex - 1 + count) % count);
+      } else if (key === "ArrowDown" && activeIndex !== null && count > 0) {
+        openProject((activeIndex + 1) % count);
       }
     },
-    [activeIndex, flashKey, openProject]
+    [activeIndex, count, flashKey, openProject]
   );
 
   const isFolderOpen = activeIndex !== null;

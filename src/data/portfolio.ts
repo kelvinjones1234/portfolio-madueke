@@ -1,12 +1,7 @@
-import content from "./content.json";
+// Snapshot of the database, written by `npm run content:export` (runs before build).
+import content from "./published.json";
 
-export type ProjectId =
-  | "squid"
-  | "metadrop"
-  | "walletconnect"
-  | "zora"
-  | "status"
-  | "opera";
+export type ProjectId = string;
 
 export interface ProjectLink {
   label: string;
@@ -16,6 +11,12 @@ export interface ProjectLink {
 export interface ProjectCollaborator {
   label: string;
   href: string;
+}
+
+export interface ProjectSlide {
+  url: string;
+  caption?: string;
+  layout?: "wide" | "portrait";
 }
 
 export interface PortfolioProject {
@@ -32,6 +33,7 @@ export interface PortfolioProject {
   tags: string[];
   links: ProjectLink[];
   collaborators: ProjectCollaborator[];
+  slides?: ProjectSlide[];
 }
 
 export interface ExperienceEntry {
@@ -41,7 +43,6 @@ export interface ExperienceEntry {
   projectId: ProjectId | null;
 }
 
-// Content lives in ./content.json so it can be edited from /admin.
 export const BRAND = content.brand;
 
 export const PROJECTS = content.projects as PortfolioProject[];

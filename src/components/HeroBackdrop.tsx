@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { BRAND } from "@/data/portfolio";
-import { getHelsinkiTime } from "@/lib/helsinkiTime";
+import { usePortfolioContent } from "@/components/PortfolioContentContext";
+import { formatTimezoneLabel, getStudioTime } from "@/lib/helsinkiTime";
 
 interface HeroBackdropProps {
   isDimmed: boolean;
@@ -30,7 +30,9 @@ export function HeroBackdrop({
   onOpenSelectedWork,
   onHeroBottomChange,
 }: HeroBackdropProps) {
-  const [clockLabel, setClockLabel] = useState<string>(`--:-- ${BRAND.city}`);
+  const { brand: BRAND } = usePortfolioContent();
+  const tzLabel = formatTimezoneLabel(BRAND.timezone, BRAND.city);
+  const [clockLabel, setClockLabel] = useState<string>(`--:-- ${tzLabel}`);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const muralWrapRef = useRef<HTMLElement | null>(null);
   const subHeroRef = useRef<HTMLElement | null>(null);
@@ -83,7 +85,7 @@ export function HeroBackdrop({
   useEffect(() => {
     const syncClock = () => {
       try {
-        setClockLabel(getHelsinkiTime().clockLabel);
+        setClockLabel(getStudioTime(BRAND).clockLabel);
       } catch {
         // Ignore Intl edge cases
       }
@@ -91,7 +93,7 @@ export function HeroBackdrop({
     syncClock();
     const id = window.setInterval(syncClock, 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [BRAND]);
 
   const handleMuralMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     if (reduceMotion || window.innerWidth <= 768) return;
@@ -320,7 +322,7 @@ export function HeroBackdrop({
           {/* Mobile 2-line clipped display mural */}
           <svg
             className="wordmark-mobile"
-            viewBox="0 0 420 250"
+            viewBox="0 0 420 232"
             xmlns="http://www.w3.org/2000/svg"
             role="img"
             aria-label={`${BRAND.heroHeadlineLine1} ${BRAND.heroHeadlineLine2}`}
@@ -329,7 +331,7 @@ export function HeroBackdrop({
               <clipPath id="clipMobileMural">
                 <text
                   x="0"
-                  y="102"
+                  y="100"
                   textLength="420"
                   lengthAdjust="spacing"
                   fontFamily="var(--font-geist-sans), 'Geist Sans', sans-serif"
@@ -340,7 +342,7 @@ export function HeroBackdrop({
                 </text>
                 <text
                   x="0"
-                  y="222"
+                  y="202"
                   textLength="420"
                   lengthAdjust="spacing"
                   fontFamily="var(--font-geist-sans), 'Geist Sans', sans-serif"
@@ -352,32 +354,32 @@ export function HeroBackdrop({
               </clipPath>
             </defs>
             <g clipPath="url(#clipMobileMural)">
-              <rect x="0" y="0" width="420" height="250" fill="#F2F0ED" />
+              <rect x="0" y="0" width="420" height="232" fill="#F2F0ED" />
               <motion.g
                 className="blob-a"
                 animate={reduceMotion ? undefined : { x: [0, 12, -5, 0], y: [0, -8, 5, 0] }}
                 transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
               >
-                <circle cx="26" cy="74" r="46" fill="#E47755" />
-                <circle cx="136" cy="82" r="40" fill="#414149" />
-                <circle cx="204" cy="102" r="44" fill="#EC9579" />
-                <circle cx="256" cy="60" r="42" fill="#E47755" />
-                <circle cx="338" cy="92" r="42" fill="#303138" />
-                <circle cx="352" cy="34" r="28" fill="#C95E3E" />
+                <circle cx="26" cy="72" r="46" fill="#E47755" />
+                <circle cx="136" cy="80" r="40" fill="#414149" />
+                <circle cx="204" cy="100" r="44" fill="#EC9579" />
+                <circle cx="256" cy="58" r="42" fill="#E47755" />
+                <circle cx="338" cy="90" r="42" fill="#303138" />
+                <circle cx="352" cy="32" r="28" fill="#C95E3E" />
               </motion.g>
               <motion.g
                 className="blob-b"
                 animate={reduceMotion ? undefined : { x: [0, -10, 6, 0], y: [0, 8, -5, 0] }}
                 transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
               >
-                <circle cx="56" cy="162" r="40" fill="#303138" />
-                <circle cx="70" cy="208" r="36" fill="#E47755" />
-                <circle cx="164" cy="204" r="42" fill="#C95E3E" />
-                <circle cx="182" cy="232" r="30" fill="#414149" />
-                <circle cx="292" cy="178" r="44" fill="#E47755" />
-                <circle cx="304" cy="238" r="38" fill="#EC9579" />
-                <circle cx="378" cy="188" r="40" fill="#303138" />
-                <circle cx="364" cy="222" r="30" fill="#E47755" />
+                <circle cx="56" cy="142" r="40" fill="#303138" />
+                <circle cx="70" cy="188" r="36" fill="#E47755" />
+                <circle cx="164" cy="184" r="42" fill="#C95E3E" />
+                <circle cx="182" cy="212" r="30" fill="#414149" />
+                <circle cx="292" cy="158" r="44" fill="#E47755" />
+                <circle cx="304" cy="218" r="38" fill="#EC9579" />
+                <circle cx="378" cy="168" r="40" fill="#303138" />
+                <circle cx="364" cy="202" r="30" fill="#E47755" />
               </motion.g>
             </g>
           </svg>

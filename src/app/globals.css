@@ -251,8 +251,8 @@ a {
 }
 
 .nav-item {
-  font-size: 14px;
-  font-weight: var(--font-regular);
+  font-size: 16px;
+  font-weight: var(--font-semibold);
   letter-spacing: -0.015em;
   color: var(--color-text-primary);
   white-space: nowrap;
@@ -303,7 +303,8 @@ a {
   border-radius: var(--radius-pill);
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  font-size: 14px;
+  font-size: 16px;
+  font-weight: var(--font-semibold);
   color: var(--color-text-primary);
   transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
@@ -384,6 +385,7 @@ a {
   align-items: center;
   gap: 6px;
   font-size: 14px;
+  font-weight: var(--font-semibold);
   color: var(--color-text-primary);
   width: fit-content;
   transition: color var(--transition-fast);
@@ -405,15 +407,17 @@ a {
 
 .hero-bio {
   font-size: 16px;
+  font-weight: var(--font-semibold);
   line-height: 1.5;
   letter-spacing: -0.015em;
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
   max-width: calc(100% - 4rem);
 }
 
 .learn-more-btn {
   color: var(--color-terracotta);
   font-size: inherit;
+  font-weight: var(--font-semibold);
   display: inline;
   transition: opacity var(--transition-fast);
 }
@@ -428,6 +432,9 @@ a {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     align-items: start;
+    margin-top: auto;
+    margin-bottom: 50dvh;
+    padding: 4px var(--gutter) 14px;
   }
   .sub-hero-row > .col-work {
     display: block;
@@ -440,8 +447,9 @@ a {
     display: inline-flex;
   }
   .hero-bio {
-    font-size: 15px;
-    max-width: 370px;
+    font-size: clamp(18px, 1.45vw, 22px);
+    line-height: 1.38;
+    max-width: 520px;
   }
 }
 
@@ -537,7 +545,7 @@ a {
   align-items: center;
   gap: 8px;
   padding: 0 20px 0 26px;
-  font-size: clamp(16px, 1.65vw, 21px);
+  font-size: clamp(24px, 2.7vw, 35px);
   font-weight: var(--font-medium);
   letter-spacing: -0.025em;
   color: #C4C2BF;
@@ -561,6 +569,9 @@ a {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1;
+  transform: scaleY(0.7);
+  transform-origin: center;
 }
 
 .cabinet-layer.is-home .folder-tab-hit {
@@ -569,7 +580,7 @@ a {
 
 @media (max-width: 960px) and (min-width: 769px) {
   .folder-tab-hit {
-    font-size: 15px;
+    font-size: 22px;
     gap: 6px;
     padding: 0 16px 0 24px;
   }
@@ -577,7 +588,7 @@ a {
 
 @media (max-width: 768px) {
   .folder-tab-hit {
-    font-size: 18px;
+    font-size: 28px;
     gap: 8px;
     padding: 0 18px 0 24px;
   }

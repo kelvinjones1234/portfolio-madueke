@@ -2,12 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useMotionValue, useSpring } from "framer-motion";
-import {
-  BRAND,
-  EXPERIENCE,
-  JOB_YEARS_SPAN,
-  type ProjectId,
-} from "@/data/portfolio";
+import type { ProjectId } from "@/data/portfolio";
+import { usePortfolioContent } from "@/components/PortfolioContentContext";
 import { copyToClipboard } from "@/lib/helsinkiTime";
 import { buildFolderSvgGeometry } from "@/lib/folderGeometry";
 
@@ -24,20 +20,15 @@ interface AboutBookProps {
 
 const TL_SPAN = 1100;
 const DASH_STEPS = 8;
-const TL_YEARS = 14;
-const CUM = JOB_YEARS_SPAN.reduce<number[]>(
-  (acc, _, n) => (acc.push(n ? acc[n - 1] + JOB_YEARS_SPAN[n - 1] : 0), acc),
-  []
-);
 
-function PortraitArtwork() {
+function PortraitArtwork({ shortName, monogram }: { shortName: string; monogram: string }) {
   return (
     <svg
       viewBox="0 0 500 700"
       preserveAspectRatio="xMidYMid slice"
       style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
       role="img"
-      aria-label={BRAND.shortName}
+      aria-label={shortName}
     >
       <rect width="500" height="700" fill="#F2F0ED" />
       <circle cx="140" cy="170" r="150" fill="#E47755" />
@@ -55,7 +46,7 @@ function PortraitArtwork() {
         letterSpacing="-6"
         fill="#191A1F"
       >
-        {BRAND.monogram}
+        {monogram}
       </text>
     </svg>
   );
@@ -71,7 +62,20 @@ export function AboutBook({
   onBookIntro,
   onOpenProjectById,
 }: AboutBookProps) {
+  const { brand: BRAND, experience: EXPERIENCE, jobYearsSpan: JOB_YEARS_SPAN } = usePortfolioContent();
   const [copiedEmail, setCopiedEmail] = useState(false);
+
+  const { cum, tlYears, topYear } = useMemo(() => {
+    const spans = JOB_YEARS_SPAN.length > 0 ? JOB_YEARS_SPAN : [1];
+    const c = spans.reduce<number[]>(
+      (acc, _, n) => (acc.push(n ? acc[n - 1] + spans[n - 1] : 0), acc),
+      []
+    );
+    const total = Math.max(2, spans.reduce((sum, s) => sum + s, 0));
+    const matches = EXPERIENCE[0]?.period.match(/\b(19\d{2}|20\d{2})\b/g);
+    const maxY = matches ? Math.max(...matches.map(Number)) : 2025;
+    return { cum: c, tlYears: total, topYear: maxY };
+  }, [EXPERIENCE, JOB_YEARS_SPAN]);
   const [shellSize, setShellSize] = useState<{ w: number; h: number } | null>(null);
 
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -106,12 +110,13 @@ export function AboutBook({
   }, []);
 
   const applyTimelineFrame = useCallback((p: number) => {
-    const yp = p * (TL_YEARS - 1);
-    const u = p * TL_YEARS;
+    if (JOB_YEARS_SPAN.length === 0) return;
+    const yp = p * (tlYears - 1);
+    const u = p * tlYears;
 
     let k = 0;
-    while (k < JOB_YEARS_SPAN.length - 1 && u >= CUM[k + 1]) k++;
-    const idx = Math.min(JOB_YEARS_SPAN.length - 1, k + (u - CUM[k]) / JOB_YEARS_SPAN[k]);
+    while (k < JOB_YEARS_SPAN.length - 1 && u >= cum[k + 1]) k++;
+    const idx = Math.min(JOB_YEARS_SPAN.length - 1, k + (u - cum[k]) / JOB_YEARS_SPAN[k]);
 
     tlJobRefs.current.forEach((li, j) => {
       if (!li) return;
@@ -137,7 +142,7 @@ export function AboutBook({
       sp.style.transform = `scaleX(${(1 + 1.5 * Math.max(0, 1 - d / 1.1)).toFixed(2)})`;
       sp.style.opacity = (0.3 + 0.7 * Math.max(0, 1 - d / 3.5)).toFixed(2);
     });
-  }, []);
+  }, [JOB_YEARS_SPAN, cum, tlYears]);
 
   const updateTimeline = useCallback(
     (immediate = false) => {
@@ -405,7 +410,7 @@ export function AboutBook({
               </motion.div>
 
               <div className="book-face book-left" aria-hidden="true">
-                <PortraitArtwork />
+                <PortraitArtwork shortName={BRAND.shortName} monogram={BRAND.monogram} />
                 <div className="book-caption mono">
                   <span>{BRAND.shortName}</span>
                   <span>{BRAND.location}</span>
@@ -416,7 +421,7 @@ export function AboutBook({
             <div className="book-right">
               <div ref={bookScrollRef} className="book-scroll">
                 <div className="book-hero" aria-hidden="true">
-                  <PortraitArtwork />
+                  <PortraitArtwork shortName={BRAND.shortName} monogram={BRAND.monogram} />
                 </div>
 
                 <div className="book-content">
@@ -431,8 +436,9 @@ export function AboutBook({
                       </span>
                     </div>
 
-                    <h2>{BRAND.bioParagraphs[0]}</h2>
-                    <h2>{BRAND.bioParagraphs[1]}</h2>
+                    {BRAND.bioParagraphs.slice(0, 2).map((para, i) => (
+                      <h2 key={i}>{para}</h2>
+                    ))}
 
                     {/* Studio illustration harmonized with DESIGN.md */}
                     <svg
@@ -479,9 +485,9 @@ export function AboutBook({
                       <rect x="306" y="192" width="18" height="24" rx="4" fill="#F2F0ED" />
                     </svg>
 
-                    <h2>{BRAND.bioParagraphs[2]}</h2>
-                    <h2>{BRAND.bioParagraphs[3]}</h2>
-                    <h2>{BRAND.bioParagraphs[4]}</h2>
+                    {BRAND.bioParagraphs.slice(2).map((para, i) => (
+                      <h2 key={i + 2}>{para}</h2>
+                    ))}
 
                     <div className="bio-links">
                       <motion.button
@@ -508,14 +514,16 @@ export function AboutBook({
                       </motion.button>
                     </div>
 
-                    <p className="engagement mono">{BRAND.engagementTerms}</p>
+                    {BRAND.engagementTerms && (
+                      <p className="engagement mono">{BRAND.engagementTerms}</p>
+                    )}
                   </div>
 
                   <div ref={tlElRef} className="book-section timeline" aria-label="Career timeline">
                     <div ref={tlStickyRef} className="timeline-sticky">
                       <h2 className="timeline-label">Work experience</h2>
                       <div className="timeline-dashes" aria-hidden="true">
-                        {Array.from({ length: (TL_YEARS - 1) * DASH_STEPS + 1 }, (_, i) => (
+                        {Array.from({ length: (tlYears - 1) * DASH_STEPS + 1 }, (_, i) => (
                           <div
                             key={i}
                             className={`timeline-dash${i % DASH_STEPS === 0 ? " is-year" : ""}`}
@@ -530,14 +538,14 @@ export function AboutBook({
                       </div>
 
                       <ol className="timeline-years">
-                        {Array.from({ length: TL_YEARS }, (_, k) => (
+                        {Array.from({ length: tlYears }, (_, k) => (
                           <li
                             key={k}
                             ref={(el) => {
                               tlYearRefs.current[k] = el;
                             }}
                           >
-                            <span className="mono tnum">{2025 - k}</span>
+                            <span className="mono tnum">{topYear - k}</span>
                           </li>
                         ))}
                       </ol>

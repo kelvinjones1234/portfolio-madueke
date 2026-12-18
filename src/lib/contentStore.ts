@@ -1,8 +1,14 @@
-import { promises as fs } from "node:fs";
 import path from "node:path";
-import type { ExperienceEntry, PortfolioProject } from "@/data/portfolio";
+import type { Prisma } from "../../generated/prisma/client";
+import type {
+  ExperienceEntry,
+  PortfolioProject,
+  ProjectId,
+  ProjectSlide,
+} from "@/data/portfolio";
+import { prisma } from "@/lib/db";
 
-// Server-only: reads and writes the JSON the site is built from.
+// Server-only: reads and writes portfolio content in Postgres via Prisma.
 
 export interface SiteBrand {
   name: string;
@@ -37,17 +43,213 @@ export interface SiteContent {
   jobYearsSpan: number[];
 }
 
-const CONTENT_PATH = path.join(process.cwd(), "src", "data", "content.json");
+// Uploaded files stay on disk; only their listing is served from public/uploads.
 export const UPLOADS_DIR = path.join(process.cwd(), "public", "uploads");
 
+const SETTINGS_ID = 1;
+
+function normalizeSlides(raw: unknown): ProjectSlide[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (item): item is ProjectSlide =>
+      Boolean(item) &&
+      typeof item === "object" &&
+      typeof (item as ProjectSlide).url === "string" &&
+      (item as ProjectSlide).url.length > 0,
+  );
+}
+
 export async function readContent(): Promise<SiteContent> {
-  const raw = await fs.readFile(CONTENT_PATH, "utf8");
-  return JSON.parse(raw) as SiteContent;
+  const [settings, projectRows, experienceRows] = await Promise.all([
+    prisma.siteSettings.findUnique({ where: { id: SETTINGS_ID } }),
+    prisma.project.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.experienceEntry.findMany({ orderBy: { sortOrder: "asc" } }),
+  ]);
+
+  if (!settings) {
+    throw new Error("No portfolio content in the database. Run `npm run db:seed`.");
+  }
+
+  const projects: PortfolioProject[] = projectRows.map((p) => ({
+    id: p.id as ProjectId,
+    name: p.name,
+    italic: p.italic,
+    bg: p.bg,
+    bd: p.bd,
+    mobileTabW: p.mobileTabW,
+    scope: p.scope,
+    position: p.position,
+    time: p.time,
+    tags: p.tags,
+    links: p.links as unknown as PortfolioProject["links"],
+    collaborators: p.collaborators as unknown as PortfolioProject["collaborators"],
+    slides: normalizeSlides(p.slides),
+  }));
+
+  const experience: ExperienceEntry[] = experienceRows.map((e) => ({
+    period: e.period,
+    company: e.company,
+    role: e.role,
+    projectId: (e.projectId as ProjectId | null) ?? null,
+  }));
+
+  return {
+    brand: settings.brand as unknown as SiteBrand,
+    projects,
+    experience,
+    jobYearsSpan: experienceRows.map((e) => e.span),
+  };
 }
 
 export async function writeContent(content: SiteContent): Promise<void> {
-  // Write to a temp file, then rename, so a crash never leaves a half-written file.
-  const tmp = `${CONTENT_PATH}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(content, null, 2) + "\n", "utf8");
-  await fs.rename(tmp, CONTENT_PATH);
+  const brandJson = content.brand as unknown as Prisma.InputJsonValue;
+
+  // Delete ExperienceEntry before Project because ExperienceEntry.projectId references Project.
+  await prisma.$transaction([
+    prisma.siteSettings.upsert({
+      where: { id: SETTINGS_ID },
+      create: { id: SETTINGS_ID, brand: brandJson },
+      update: { brand: brandJson },
+    }),
+    prisma.experienceEntry.deleteMany(),
+    prisma.project.deleteMany(),
+    prisma.project.createMany({
+      data: content.projects.map((p, i) => ({
+        id: p.id,
+        sortOrder: i,
+        name: p.name,
+        italic: p.italic,
+        bg: p.bg,
+        bd: p.bd,
+        mobileTabW: p.mobileTabW,
+        scope: p.scope,
+        position: p.position,
+        time: p.time,
+        tags: p.tags,
+        links: p.links as unknown as Prisma.InputJsonValue,
+        collaborators: p.collaborators as unknown as Prisma.InputJsonValue,
+        slides: (p.slides ?? []) as unknown as Prisma.InputJsonValue,
+      })),
+    }),
+    prisma.experienceEntry.createMany({
+      data: content.experience.map((e, i) => ({
+        sortOrder: i,
+        period: e.period,
+        company: e.company,
+        role: e.role,
+        projectId: e.projectId,
+        span: content.jobYearsSpan[i] ?? 1,
+      })),
+    }),
+  ]);
+}
+
+export async function updateBrand(brand: SiteBrand): Promise<void> {
+  const brandJson = brand as unknown as Prisma.InputJsonValue;
+  await prisma.siteSettings.upsert({
+    where: { id: SETTINGS_ID },
+    create: { id: SETTINGS_ID, brand: brandJson },
+    update: { brand: brandJson },
+  });
+}
+
+export async function updateProject(
+  id: string,
+  project: Omit<PortfolioProject, "id">,
+): Promise<void> {
+  await prisma.project.update({
+    where: { id },
+    data: {
+      name: project.name,
+      italic: project.italic,
+      bg: project.bg,
+      bd: project.bd,
+      mobileTabW: project.mobileTabW,
+      scope: project.scope,
+      position: project.position,
+      time: project.time,
+      tags: project.tags,
+      links: project.links as unknown as Prisma.InputJsonValue,
+      collaborators: project.collaborators as unknown as Prisma.InputJsonValue,
+      slides: (project.slides ?? []) as unknown as Prisma.InputJsonValue,
+    },
+  });
+}
+
+export async function createProject(project: PortfolioProject): Promise<void> {
+  const last = await prisma.project.findFirst({
+    orderBy: { sortOrder: "desc" },
+    select: { sortOrder: true },
+  });
+  await prisma.project.create({
+    data: {
+      id: project.id,
+      sortOrder: (last?.sortOrder ?? -1) + 1,
+      name: project.name,
+      italic: project.italic,
+      bg: project.bg,
+      bd: project.bd,
+      mobileTabW: project.mobileTabW,
+      scope: project.scope,
+      position: project.position,
+      time: project.time,
+      tags: project.tags,
+      links: project.links as unknown as Prisma.InputJsonValue,
+      collaborators: project.collaborators as unknown as Prisma.InputJsonValue,
+      slides: (project.slides ?? []) as unknown as Prisma.InputJsonValue,
+    },
+  });
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await tx.project.delete({ where: { id } });
+    const remaining = await tx.project.findMany({
+      orderBy: { sortOrder: "asc" },
+      select: { id: true },
+    });
+    await Promise.all(
+      remaining.map((row, idx) =>
+        tx.project.update({ where: { id: row.id }, data: { sortOrder: idx } }),
+      ),
+    );
+  });
+}
+
+export async function moveProject(id: string, direction: "up" | "down"): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const rows = await tx.project.findMany({
+      orderBy: { sortOrder: "asc" },
+      select: { id: true },
+    });
+    const idx = rows.findIndex((r) => r.id === id);
+    if (idx === -1) throw new Error("Project not found.");
+    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= rows.length) return;
+    [rows[idx], rows[swapIdx]] = [rows[swapIdx], rows[idx]];
+    await Promise.all(
+      rows.map((row, i) =>
+        tx.project.update({ where: { id: row.id }, data: { sortOrder: i } }),
+      ),
+    );
+  });
+}
+
+export async function replaceExperience(
+  experience: ExperienceEntry[],
+  jobYearsSpan: number[],
+): Promise<void> {
+  await prisma.$transaction([
+    prisma.experienceEntry.deleteMany(),
+    prisma.experienceEntry.createMany({
+      data: experience.map((e, i) => ({
+        sortOrder: i,
+        period: e.period,
+        company: e.company,
+        role: e.role,
+        projectId: e.projectId,
+        span: jobYearsSpan[i] ?? 1,
+      })),
+    }),
+  ]);
 }

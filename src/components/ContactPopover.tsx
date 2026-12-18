@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { BRAND } from "@/data/portfolio";
-import { copyToClipboard, getHelsinkiTime, type HelsinkiParts } from "@/lib/helsinkiTime";
+import { usePortfolioContent } from "@/components/PortfolioContentContext";
+import { copyToClipboard, getStudioTime, type HelsinkiParts } from "@/lib/helsinkiTime";
 
 export type ContactView = "main" | "slots" | "confirm";
 
@@ -23,6 +23,7 @@ export function ContactPopover({
   onViewChange,
   onClose,
 }: ContactPopoverProps) {
+  const { brand: BRAND } = usePortfolioContent();
   const [selectedDay, setSelectedDay] = useState("Tue");
   const [selectedTime, setSelectedTime] = useState("10:00");
   const [bookName, setBookName] = useState("");
@@ -50,7 +51,7 @@ export function ContactPopover({
 
     const syncStatus = () => {
       try {
-        const t = getHelsinkiTime();
+        const t = getStudioTime(BRAND);
         setStatus({ isOpen: t.isOpen, statusDetail: t.statusDetail });
       } catch {
         // Ignore Intl edge cases
@@ -69,7 +70,7 @@ export function ContactPopover({
     let base: { t: HelsinkiParts; at: number } | null = null;
 
     const frame = (now: number) => {
-      if (!base) base = { t: getHelsinkiTime(), at: performance.now() };
+      if (!base) base = { t: getStudioTime(BRAND), at: performance.now() };
       const elapsed = (now - base.at) / 1000;
       const secs = base.t.second + elapsed;
       const mins = base.t.minute + secs / 60;
@@ -89,7 +90,7 @@ export function ContactPopover({
       window.clearInterval(statusId);
       window.cancelAnimationFrame(rafId);
     };
-  }, [isOpen, view]);
+  }, [isOpen, view, BRAND]);
 
   const handleCopyEmail = async () => {
     const ok = await copyToClipboard(BRAND.email);
@@ -310,11 +311,13 @@ export function ContactPopover({
                       <br />
                       {BRAND.availabilitySubtitle}
                     </p>
-                    <p className="popover-rate tnum mono">
-                      {BRAND.rateLine1}
-                      <br />
-                      {BRAND.rateLine2}
-                    </p>
+                    {(BRAND.rateLine1 || BRAND.rateLine2) && (
+                      <p className="popover-rate tnum mono">
+                        {BRAND.rateLine1}
+                        {BRAND.rateLine1 && BRAND.rateLine2 && <br />}
+                        {BRAND.rateLine2}
+                      </p>
+                    )}
                   </div>
 
                   <div className="popover-actions">

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { getPublishedContent } from "@/lib/portfolioData";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -11,14 +12,16 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
-  weight: ["400"],
+  weight: ["400", "500", "600"],
 });
 
-export const metadata: Metadata = {
-  title: "Madueke — Designer",
-  description:
-    "Madueke — generalist designer helping ambitious founders bring ideas and products to life from 0→1.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { brand } = await getPublishedContent();
+  return {
+    title: `${brand.name} — ${brand.role}`,
+    description: `${brand.name} — ${brand.shortBio}`,
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#222329",
@@ -31,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
-      <body>{children}</body>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }
