@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { usePortfolioContent } from "@/components/PortfolioContentContext";
 import { formatTimezoneLabel, getStudioTime } from "@/lib/helsinkiTime";
@@ -39,8 +39,10 @@ export function HeroBackdrop({
   const [clockLabel, setClockLabel] = useState<string>(`--:-- ${tzLabel}`);
   const [middleOffset, setMiddleOffset] = useState<number>(0);
   const backdropRef = useRef<HTMLDivElement | null>(null);
+  const heroStageRef = useRef<HTMLDivElement | null>(null);
   const muralWrapRef = useRef<HTMLElement | null>(null);
   const subHeroRef = useRef<HTMLElement | null>(null);
+  const heroBioRef = useRef<HTMLParagraphElement | null>(null);
   const lastHeroBottomRef = useRef<number | null>(null);
 
   const rawParallaxX = useMotionValue(0);
@@ -57,45 +59,78 @@ export function HeroBackdrop({
   const springContactX = useSpring(contactMagX, { stiffness: 320, damping: 22, mass: 0.4 });
   const springContactY = useSpring(contactMagY, { stiffness: 320, damping: 22, mass: 0.4 });
 
-  useEffect(() => {
+  const measureLayout = useCallback(() => {
     const subHero = subHeroRef.current;
+    const heroBio = heroBioRef.current;
     const mural = muralWrapRef.current;
     const backdrop = backdropRef.current;
-    if (!subHero || !mural || !backdrop) return;
+    const stageEl = heroStageRef.current;
+    if (!subHero || !heroBio || !mural || !backdrop) return;
 
-    const measure = () => {
-      const bottom = Math.round(subHero.offsetTop + subHero.offsetHeight);
-      if (bottom > 0 && lastHeroBottomRef.current !== bottom) {
-        lastHeroBottomRef.current = bottom;
-        onHeroBottomChange?.(bottom);
-      }
+    // Measure live rect.bottom of .hero-bio, normalized for any active intro/dimmed
+    // transform on .hero-stage or .home-backdrop so stackTop never drifts mid-transition.
+    const backdropRect = backdrop.getBoundingClientRect();
+    const bioRect = heroBio.getBoundingClientRect();
+    const backdropHeight = backdrop.clientHeight || window.innerHeight;
+    const scaleY =
+      backdropHeight > 0 && backdropRect.height > 0
+        ? backdropRect.height / backdropHeight
+        : 1;
+    const stageTransform = stageEl ? getComputedStyle(stageEl).transform : "none";
+    const stageTranslateY =
+      stageTransform && stageTransform !== "none"
+        ? new DOMMatrix(stageTransform).m42
+        : 0;
+    const heroBottom =
+      (bioRect.bottom - backdropRect.top) / scaleY - stageTranslateY;
 
-      const vh = backdrop.clientHeight || window.innerHeight;
-      const top = mural.offsetTop;
-      if (vh > 0 && bottom > top) {
-        const contentMid = (top + bottom) / 2;
-        const rawOffset = Math.round(vh / 2 - contentMid);
-        const maxOffset = Math.max(0, vh - bottom - 20);
-        setMiddleOffset(Math.max(0, Math.min(rawOffset, maxOffset)));
-      }
-    };
+    if (
+      bioRect.height > 0 &&
+      heroBottom > 0 &&
+      (lastHeroBottomRef.current === null ||
+        Math.abs(lastHeroBottomRef.current - heroBottom) > 0.25)
+    ) {
+      lastHeroBottomRef.current = heroBottom;
+      onHeroBottomChange?.(heroBottom);
+    }
 
-    measure();
-    const ro = new ResizeObserver(measure);
+    const subBottom = Math.round(subHero.offsetTop + subHero.offsetHeight);
+    const vh = backdrop.clientHeight || window.innerHeight;
+    const top = mural.offsetTop;
+    if (vh > 0 && subBottom > top) {
+      const contentMid = (top + subBottom) / 2;
+      const rawOffset = Math.round(vh / 2 - contentMid);
+      const maxOffset = Math.max(0, vh - subBottom - 20);
+      setMiddleOffset(Math.max(0, Math.min(rawOffset, maxOffset)));
+    }
+  }, [onHeroBottomChange]);
+
+  useEffect(() => {
+    const subHero = subHeroRef.current;
+    const heroBio = heroBioRef.current;
+    const mural = muralWrapRef.current;
+    const backdrop = backdropRef.current;
+    if (!subHero || !heroBio || !mural || !backdrop) return;
+
+    measureLayout();
+    const ro = new ResizeObserver(measureLayout);
     ro.observe(backdrop);
     ro.observe(mural);
     ro.observe(subHero);
+    ro.observe(heroBio);
+    window.addEventListener("resize", measureLayout);
 
     let cancelled = false;
     document.fonts?.ready.then(() => {
-      if (!cancelled) measure();
+      if (!cancelled) measureLayout();
     });
 
     return () => {
       cancelled = true;
       ro.disconnect();
+      window.removeEventListener("resize", measureLayout);
     };
-  }, [onHeroBottomChange]);
+  }, [measureLayout]);
 
   useEffect(() => {
     const syncClock = () => {
@@ -162,6 +197,7 @@ export function HeroBackdrop({
   const heroVisible = heroPhase !== "init";
   const navVisible = heroPhase === "settled";
   const heroStageY = heroPhase === "middle" ? middleOffset : 0;
+  const showPeeking = peekingVisible && peekingTopPx !== null;
 
   return (
     <>
@@ -174,6 +210,7 @@ export function HeroBackdrop({
           y: isDimmed ? -10 : 0,
         }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        onAnimationComplete={measureLayout}
       >
         <motion.header
           className="top-nav"
@@ -235,6 +272,7 @@ export function HeroBackdrop({
         </motion.header>
 
         <motion.div
+          ref={heroStageRef}
           className="hero-stage"
           initial={{ opacity: 0, y: 0 }}
           animate={{ opacity: heroVisible ? 1 : 0, y: heroStageY }}
@@ -246,6 +284,7 @@ export function HeroBackdrop({
                   opacity: { duration: 0.25 },
                 }
           }
+          onAnimationComplete={measureLayout}
         >
         <motion.section
           ref={muralWrapRef}
@@ -458,7 +497,7 @@ export function HeroBackdrop({
             </motion.button>
           </div>
           <div className="col-bio">
-            <p className="hero-bio">
+            <p ref={heroBioRef} className="hero-bio">
               {BRAND.shortBio}{" "}
               <motion.button
                 type="button"
@@ -479,20 +518,23 @@ export function HeroBackdrop({
       <motion.button
         type="button"
         onClick={onOpenAbout}
-        style={peekingTopPx !== null ? { top: `${peekingTopPx}px` } : undefined}
-        className={`peeking-about-tab${peekingVisible ? " is-in" : ""}${
+        style={{
+          ...(peekingTopPx !== null ? { top: `${peekingTopPx}px` } : {}),
+          pointerEvents: !isDimmed && showPeeking ? "auto" : "none",
+        }}
+        className={`peeking-about-tab${showPeeking ? " is-in" : ""}${
           isDimmed ? " is-hidden" : ""
         }`}
         aria-label="Open About and Work Experience"
         initial={{ y: 44, opacity: 0 }}
         animate={{
-          y: isDimmed ? 28 : peekingVisible ? 0 : 44,
-          opacity: isDimmed ? 0 : peekingVisible ? 1 : 0,
+          y: isDimmed ? 28 : showPeeking ? 0 : 44,
+          opacity: isDimmed ? 0 : showPeeking ? 1 : 0,
           transition: {
             type: "spring",
             stiffness: 260,
             damping: 24,
-            delay: peekingVisible && !isDimmed ? 0.38 : 0,
+            delay: showPeeking && !isDimmed ? 0.38 : 0,
           },
         }}
         whileHover={

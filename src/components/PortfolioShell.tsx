@@ -9,7 +9,7 @@ import { ContactPopover, type ContactView } from "@/components/ContactPopover";
 import { FolderCabinet, type FolderCabinetHandle } from "@/components/FolderCabinet";
 import { HeroBackdrop } from "@/components/HeroBackdrop";
 import { PortfolioContentProvider, usePortfolioContent } from "@/components/PortfolioContentContext";
-import { DESKTOP_CLOSED_START_RATIO } from "@/lib/folderGeometry";
+import { PEEKING_TAB_OFFSET_Y, computeStackTop } from "@/lib/folderGeometry";
 
 function subscribeReducedMotion(onChange: () => void) {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -295,10 +295,13 @@ function PortfolioShellInner() {
   const effectiveIntroStarted = reduceMotion || isFolderOpen || introStarted;
   const effectivePeekingVisible = reduceMotion || peekingVisible;
   const effectiveBooted = reduceMotion || booted;
-  const peekingTopPx =
-    viewport && viewport.w > 768
-      ? Math.round(viewport.h * DESKTOP_CLOSED_START_RATIO) + 12
+  const isDesktop = viewport ? viewport.w > 768 : false;
+  const stackTopPx =
+    viewport && heroBottomPx !== null
+      ? computeStackTop(heroBottomPx, isDesktop)
       : null;
+  const peekingTopPx =
+    isDesktop && stackTopPx !== null ? stackTopPx + PEEKING_TAB_OFFSET_Y : null;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -327,7 +330,7 @@ function PortfolioShellInner() {
         isResizing={isResizing}
         reduceMotion={reduceMotion}
         flashedKey={flashedKey}
-        closedStartMinY={heroBottomPx !== null ? heroBottomPx + 12 : null}
+        heroBottom={heroBottomPx}
         onOpenProject={openProject}
         onCloseProject={closeProject}
         onHoverProject={handleHoverProject}

@@ -444,8 +444,6 @@ a {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     align-items: start;
-    margin-top: auto;
-    margin-bottom: 32dvh;
     padding: 4px var(--gutter) 14px;
   }
   .sub-hero-row > .col-work {

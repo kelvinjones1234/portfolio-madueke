@@ -2706,7 +2706,7 @@ interface FolderCabinetProps {
   isResizing: boolean;
   reduceMotion: boolean;
   flashedKey: string | null;
-  closedStartMinY: number | null;
+  heroBottom: number | null;
   onOpenProject: (index: number) => void;
   onCloseProject: () => void;
   onHoverProject: (index: number | null) => void;
@@ -5181,6 +5181,7 @@ function FolderSheet({
       : project.bd;
 
   // Compute physical target position + neighbor-parting ripple in closed stack
+  const isHiddenInHome = m ? m.tf.isHiddenInHome : false;
   const targetY = m ? (introStarted ? m.tf.y : viewportHeight + 80) : 1200;
   const targetTilt = m ? m.tf.tilt : -15;
 
@@ -5221,6 +5222,15 @@ function FolderSheet({
               delay,
             };
 
+  const opacityTransition =
+    !m || !introStarted || isResizing || reduceMotion
+      ? { duration: 0 }
+      : {
+          duration: 0.24,
+          ease: [0.22, 1, 0.36, 1] as const,
+          delay: isHiddenInHome ? 0 : delay,
+        };
+
   return (
     <motion.section
       ref={setSheetRef}
@@ -5228,11 +5238,13 @@ function FolderSheet({
         isBack ? " is-back" : ""
       }${isHovered ? " is-hovered" : ""}`}
       aria-current={isActive ? "true" : "false"}
+      aria-hidden={isHiddenInHome ? "true" : undefined}
       style={
         {
           zIndex: (index + 1) * 10,
           transformPerspective: m?.tf.perspective ?? 1200,
           visibility: m ? "visible" : "hidden",
+          pointerEvents: isHiddenInHome ? "none" : undefined,
           "--i": index,
           "--gt-l": m ? `${m.tab.left}px` : "48px",
           "--gt-w": m ? `${m.tab.width}px` : "140px",
@@ -5248,18 +5260,23 @@ function FolderSheet({
       animate={{
         y: targetY,
         rotateX: targetTilt,
+        opacity: isHiddenInHome ? 0 : 1,
       }}
-      transition={sheetTransition}
+      transition={{
+        ...sheetTransition,
+        opacity: opacityTransition,
+      }}
     >
       <div className="folder-tab">
         <motion.button
           type="button"
-          tabIndex={isActive ? -1 : 0}
+          tabIndex={isActive || isHiddenInHome ? -1 : 0}
+          style={isHiddenInHome ? { pointerEvents: "none" } : undefined}
           onClick={() => {
-            if (!isActive) onOpenProject(index);
+            if (!isActive && !isHiddenInHome) onOpenProject(index);
           }}
           onMouseEnter={() => {
-            if (!isActive) onHoverProject(index);
+            if (!isActive && !isHiddenInHome) onHoverProject(index);
           }}
           onMouseLeave={() => {
             if (hoveredIndex === index) onHoverProject(null);
@@ -5267,7 +5284,7 @@ function FolderSheet({
           onBlur={() => {
             if (hoveredIndex === index) onHoverProject(null);
           }}
-          whileTap={!isActive ? { scale: 0.985 } : undefined}
+          whileTap={!isActive && !isHiddenInHome ? { scale: 0.985 } : undefined}
           className={`folder-tab-hit${project.italic ? " is-italic" : ""}`}
           aria-label={`Open ${project.name} case study`}
           aria-expanded={isActive}
@@ -5288,8 +5305,9 @@ function FolderSheet({
       <div
         ref={scopeRef}
         className="folder-body"
+        style={isHiddenInHome ? { pointerEvents: "none" } : undefined}
         onClick={() => {
-          if (activeIndex === null) onOpenProject(index);
+          if (activeIndex === null && !isHiddenInHome) onOpenProject(index);
         }}
       >
         <div
@@ -5418,7 +5436,7 @@ export const FolderCabinet = forwardRef<
     isResizing,
     reduceMotion,
     flashedKey,
-    closedStartMinY,
+    heroBottom,
     onOpenProject,
     onCloseProject,
     onHoverProject,
@@ -5686,7 +5704,7 @@ export const FolderCabinet = forwardRef<
         viewportHeight: viewport.h,
         desktop,
         introStarted,
-        closedStartMinY,
+        heroBottom,
         tabHeightOverride: slopes.h,
       });
       const prevTf = computeFolderTransform({
@@ -5697,7 +5715,7 @@ export const FolderCabinet = forwardRef<
         viewportHeight: viewport.h,
         desktop,
         introStarted: true,
-        closedStartMinY,
+        heroBottom,
         tabHeightOverride: slopes.h,
       });
 
@@ -5746,7 +5764,7 @@ export const FolderCabinet = forwardRef<
     prevActiveIndex,
     hoveredIndex,
     introStarted,
-    closedStartMinY,
+    heroBottom,
     count,
     projects,
   ]);

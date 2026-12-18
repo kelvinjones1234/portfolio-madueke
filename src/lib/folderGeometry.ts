@@ -1,16 +1,22 @@
-export const DESKTOP = { start: 0.68, step: 60, dockGap: 2, openTop: 3 } as const;
+export const DESKTOP = {
+  safeGap: 28,
+  minStepY: 88,
+  bottomVisibleHeight: 64,
+  dockGap: 2,
+  openTop: 3,
+} as const;
 export const MOBILE = {
-  start: 0.58,
-  step: 58,
+  safeGap: 20,
+  minStepY: 58,
+  bottomVisibleHeight: 52,
   topStep: 44,
   bottomBase: 36,
   bottomStep: 44,
   bottomStepTight: 40,
-  originGap: 24,
 } as const;
 
-export const DESKTOP_CLOSED_START_RATIO = DESKTOP.start;
-export const MOBILE_CLOSED_START_RATIO = MOBILE.start;
+export const PEEKING_TAB_OFFSET_Y = 12;
+export const HIDDEN_CARD_OFFSET_Y = 120;
 export const DESKTOP_TAB_HEIGHT = 52;
 export const MOBILE_TAB_HEIGHT = 48;
 
@@ -22,10 +28,6 @@ export const MOBILE_SLANT_R = 16;
 export const TAB_RADII = { rOut: 12, rC: 13, rTop: 11 } as const;
 export const LABEL_PAD = 28;
 export const MOBILE_TAB_EXTRA = 34;
-
-const MOBILE_CLOSED_BOTTOM_MARGIN = 10;
-const MOBILE_MIN_CLOSED_STEP = 34;
-const MOBILE_MAX_CLOSED_STEP = 64;
 
 export interface TabSlopes {
   h: number;
@@ -55,6 +57,78 @@ export interface FolderTransformResult {
   perspective: number;
   bodyHeight: number;
   transform: string;
+  isHiddenInHome: boolean;
+  visibleCount: number;
+}
+
+export interface HomeStackLayout {
+  stackTop: number;
+  bottomAnchorY: number;
+  availableSpan: number;
+  visibleCount: number;
+  stepY: number;
+}
+
+/**
+ * Computes the strict hard floor for the top of the folder stack below `.hero-bio`.
+ */
+export function computeStackTop(heroBottom: number, desktop: boolean): number {
+  const safeGap = desktop ? DESKTOP.safeGap : MOBILE.safeGap;
+  return Math.ceil(heroBottom + safeGap);
+}
+
+/**
+ * Computes the Home state vertical distribution between `stackTop` and `bottomAnchorY`,
+ * enforcing `minStepY` and hiding overflow cards when viewport height is too short.
+ */
+export function computeHomeStackLayout(params: {
+  count: number;
+  viewportHeight: number;
+  desktop: boolean;
+  heroBottom: number | null;
+}): HomeStackLayout {
+  const { count, viewportHeight, desktop, heroBottom } = params;
+  const config = desktop ? DESKTOP : MOBILE;
+  const minStepY = config.minStepY;
+  const bottomAnchorY = Math.max(0, viewportHeight - config.bottomVisibleHeight);
+  const stackTop =
+    heroBottom !== null
+      ? computeStackTop(heroBottom, desktop)
+      : Math.ceil(viewportHeight * 0.45);
+
+  const availableSpan = Math.max(0, bottomAnchorY - stackTop);
+  if (count <= 0) {
+    return {
+      stackTop,
+      bottomAnchorY,
+      availableSpan,
+      visibleCount: 0,
+      stepY: 0,
+    };
+  }
+
+  const visibleCount = Math.min(
+    count,
+    Math.max(2, Math.floor(availableSpan / minStepY) + 1)
+  );
+
+  let stepY = 0;
+  if (visibleCount > 1) {
+    const gaps = visibleCount - 1;
+    const evenStep = availableSpan / gaps;
+    stepY =
+      visibleCount === count && availableSpan >= gaps * minStepY
+        ? Math.max(minStepY, evenStep)
+        : evenStep;
+  }
+
+  return {
+    stackTop,
+    bottomAnchorY,
+    availableSpan,
+    visibleCount,
+    stepY,
+  };
 }
 
 /**
@@ -269,7 +343,7 @@ export function computeFolderTransform(params: {
   viewportHeight: number;
   desktop: boolean;
   introStarted: boolean;
-  closedStartMinY?: number | null;
+  heroBottom?: number | null;
   tabHeightOverride?: number;
 }): FolderTransformResult {
   const {
@@ -280,7 +354,7 @@ export function computeFolderTransform(params: {
     viewportHeight,
     desktop,
     introStarted,
-    closedStartMinY,
+    heroBottom,
     tabHeightOverride,
   } = params;
 
@@ -291,32 +365,30 @@ export function computeFolderTransform(params: {
   const isActive = activeIndex === index;
   const isHovered = hoveredIndex === index && !isActive;
 
+  const homeLayout = computeHomeStackLayout({
+    count,
+    viewportHeight,
+    desktop,
+    heroBottom: heroBottom ?? null,
+  });
+
   let y = 0;
   let tilt = 0;
+  let isHiddenInHome = false;
 
   if (!isOpen) {
-    if (desktop) {
-      const base = Math.round(viewportHeight * DESKTOP.start);
-      const startY = closedStartMinY != null ? Math.max(base, closedStartMinY) : base;
-      y = Math.round(startY + index * DESKTOP.step);
-    } else {
-      const base = Math.round(viewportHeight * MOBILE.start);
-      // Keep mobile card 0 safely below the hero bio, keep the bottom card
-      // pinned near the bottom edge, and scale the card-to-card step evenly
-      // within [MOBILE_MIN_CLOSED_STEP, MOBILE_MAX_CLOSED_STEP].
-      const minStartY = closedStartMinY != null ? closedStartMinY + 16 : base;
-      const lastMaxY = viewportHeight - tabH - MOBILE_CLOSED_BOTTOM_MARGIN;
-      const gaps = Math.max(1, count - 1);
-      const availableStep = (lastMaxY - minStartY) / gaps;
-      const step = Math.min(MOBILE_MAX_CLOSED_STEP, Math.max(MOBILE_MIN_CLOSED_STEP, availableStep));
-      const startY = availableStep > MOBILE_MAX_CLOSED_STEP ? lastMaxY - gaps * step : minStartY;
-      y = Math.round(startY + index * step);
-    }
-    if (isHovered) {
-      y -= 10;
-      tilt = desktop ? -9 : -12;
-    } else {
+    if (index >= homeLayout.visibleCount) {
+      isHiddenInHome = true;
+      y = viewportHeight + HIDDEN_CARD_OFFSET_Y;
       tilt = desktop ? -15 : -20;
+    } else {
+      y = Math.round(homeLayout.stackTop + index * homeLayout.stepY);
+      if (isHovered) {
+        y -= 10;
+        tilt = desktop ? -9 : -12;
+      } else {
+        tilt = desktop ? -15 : -20;
+      }
     }
   } else if (desktop) {
     if (index <= activeIndex) {
@@ -356,5 +428,13 @@ export function computeFolderTransform(params: {
   const targetY = introStarted ? y : viewportHeight + 80;
   const transform = `translate3d(0, ${targetY}px, 0) perspective(${perspective}px) rotateX(${tilt}deg)`;
 
-  return { y, tilt, perspective, bodyHeight, transform };
+  return {
+    y,
+    tilt,
+    perspective,
+    bodyHeight,
+    transform,
+    isHiddenInHome,
+    visibleCount: homeLayout.visibleCount,
+  };
 }
