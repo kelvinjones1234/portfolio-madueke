@@ -244,7 +244,7 @@ a {
 .top-nav {
   flex: 0 0 auto;
   height: 56px;
-  padding: 0 var(--gutter);
+  padding: 0 calc(var(--gutter) + 8px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -394,7 +394,7 @@ a {
     height: 48px;
   }
   .sub-hero-row {
-    padding: 2px var(--gutter) 8px;
+    padding: 4px var(--gutter) 8px;
   }
   .hero-bio {
     font-size: 15px;

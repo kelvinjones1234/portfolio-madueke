@@ -41,9 +41,9 @@ export interface ExperienceEntry {
 
 export const BRAND = {
   name: "Madueke",
-  shortName: "Maciej",
+  shortName: "Madueke",
   monogram: "MZ",
-  pronunciation: 'pronounced “much-yay”',
+  pronunciation: 'pronounced madu-eke',
   role: "Designer",
   subtitle: "“Website”",
   city: "Helsinki",
@@ -54,7 +54,7 @@ export const BRAND = {
   email: "praisejournal2@gmail.com",
   socialUrl: "https://x.com/madueke",
   socialLabel: "x.com/madueke",
-  heroHeadlineLine1: "Idea to",
+  heroHeadlineLine1: "Ideas to",
   heroHeadlineLine2: "reality",
   shortBio:
     "I help ambitious founders and companies in bringing their ideas and products to life from 0→1.",

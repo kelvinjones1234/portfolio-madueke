@@ -100,7 +100,7 @@ export function HeroBackdrop({
     <>
       <div ref={backdropRef} className={`home-backdrop${isDimmed ? " is-dimmed" : ""}`}>
         <header className="top-nav reveal-down" style={{ animationDelay: "100ms" }}>
-          <button
+          <button 
             type="button"
             onClick={onHomeReset}
             className="nav-item nav-brand"
@@ -161,22 +161,22 @@ export function HeroBackdrop({
               <clipPath id="clipDesktopMural">
                 <text
                   x="0"
-                  y="174"
+                  y="168"
                   textAnchor="start"
                   fontFamily="var(--font-geist-sans), 'Geist Sans', sans-serif"
                   fontWeight="800"
-                  fontSize="204"
+                  fontSize="190"
                   letterSpacing="-6"
                 >
                   {BRAND.heroHeadlineLine1}
                 </text>
                 <text
                   x="1400"
-                  y="174"
+                  y="168"
                   textAnchor="end"
                   fontFamily="var(--font-geist-sans), 'Geist Sans', sans-serif"
                   fontWeight="800"
-                  fontSize="204"
+                  fontSize="190"
                   letterSpacing="-6"
                 >
                   {BRAND.heroHeadlineLine2}
@@ -226,23 +226,23 @@ export function HeroBackdrop({
               <clipPath id="clipMobileMural">
                 <text
                   x="0"
-                  y="106"
+                  y="102"
                   textLength="420"
                   lengthAdjust="spacing"
                   fontFamily="var(--font-geist-sans), 'Geist Sans', sans-serif"
                   fontWeight="800"
-                  fontSize="132"
+                  fontSize="115"
                 >
                   {BRAND.heroHeadlineLine1}
                 </text>
                 <text
                   x="0"
-                  y="224"
+                  y="222"
                   textLength="420"
                   lengthAdjust="spacing"
                   fontFamily="var(--font-geist-sans), 'Geist Sans', sans-serif"
                   fontWeight="800"
-                  fontSize="136"
+                  fontSize="132"
                 >
                   {BRAND.heroHeadlineLine2}
                 </text>
