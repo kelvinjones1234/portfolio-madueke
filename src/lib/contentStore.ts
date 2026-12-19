@@ -6,6 +6,7 @@ import type {
   PortfolioProject,
   ProjectId,
   ProjectSlide,
+  SkillGroup,
 } from "@/data/portfolio";
 import { prisma } from "@/lib/db";
 
@@ -50,6 +51,7 @@ export interface SiteContent {
   projects: PortfolioProject[];
   experience: ExperienceEntry[];
   education: EducationEntry[];
+  skillGroups: SkillGroup[];
   jobYearsSpan: number[];
 }
 
@@ -70,11 +72,12 @@ function normalizeSlides(raw: unknown): ProjectSlide[] {
 }
 
 export async function readContent(): Promise<SiteContent> {
-  const [settings, projectRows, experienceRows, educationRows] = await Promise.all([
+  const [settings, projectRows, experienceRows, educationRows, skillRows] = await Promise.all([
     prisma.siteSettings.findUnique({ where: { id: SETTINGS_ID } }),
     prisma.project.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.experienceEntry.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.educationEntry.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.skillGroup.findMany({ orderBy: { sortOrder: "asc" } }),
   ]);
 
   if (!settings) {
@@ -110,11 +113,17 @@ export async function readContent(): Promise<SiteContent> {
     certificate: e.certificate,
   }));
 
+  const skillGroups: SkillGroup[] = skillRows.map((g) => ({
+    category: g.category,
+    skills: g.skills,
+  }));
+
   return {
     brand: settings.brand as unknown as SiteBrand,
     projects,
     experience,
     education,
+    skillGroups,
     jobYearsSpan: experienceRows.map((e) => e.span),
   };
 }
@@ -166,6 +175,14 @@ export async function writeContent(content: SiteContent): Promise<void> {
         school: e.school,
         year: e.year,
         certificate: e.certificate,
+      })),
+    }),
+    prisma.skillGroup.deleteMany(),
+    prisma.skillGroup.createMany({
+      data: (content.skillGroups ?? []).map((g, i) => ({
+        sortOrder: i,
+        category: g.category,
+        skills: g.skills,
       })),
     }),
   ]);
@@ -290,6 +307,19 @@ export async function replaceEducation(education: EducationEntry[]): Promise<voi
         school: e.school,
         year: e.year,
         certificate: e.certificate,
+      })),
+    }),
+  ]);
+}
+
+export async function replaceSkillGroups(skillGroups: SkillGroup[]): Promise<void> {
+  await prisma.$transaction([
+    prisma.skillGroup.deleteMany(),
+    prisma.skillGroup.createMany({
+      data: skillGroups.map((g, i) => ({
+        sortOrder: i,
+        category: g.category,
+        skills: g.skills,
       })),
     }),
   ]);

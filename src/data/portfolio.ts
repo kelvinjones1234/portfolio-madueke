@@ -48,14 +48,24 @@ export interface EducationEntry {
   certificate: string;
 }
 
+export interface SkillGroup {
+  category: string;
+  skills: string[];
+}
+
 export const BRAND = content.brand;
 
 export const PROJECTS = content.projects as PortfolioProject[];
 
 export const EXPERIENCE = content.experience as ExperienceEntry[];
 
-const contentWithEducation = content as typeof content & { education?: EducationEntry[] };
+const contentWithExtras = content as typeof content & {
+  education?: EducationEntry[];
+  skillGroups?: SkillGroup[];
+};
 
-export const EDUCATION = (contentWithEducation.education ?? []) as EducationEntry[];
+export const EDUCATION = (contentWithExtras.education ?? []) as EducationEntry[];
+
+export const SKILL_GROUPS = (contentWithExtras.skillGroups ?? []) as SkillGroup[];
 
 export const JOB_YEARS_SPAN: number[] = content.jobYearsSpan;

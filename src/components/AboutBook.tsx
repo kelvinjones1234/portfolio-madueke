@@ -114,6 +114,7 @@ export function AboutBook({
     brand: BRAND,
     experience: EXPERIENCE,
     education: EDUCATION,
+    skillGroups: SKILL_GROUPS,
     jobYearsSpan: JOB_YEARS_SPAN,
   } = usePortfolioContent();
   const whatsapp = whatsappHref(BRAND.whatsappNumber);
@@ -141,8 +142,8 @@ export function AboutBook({
       2,
       spans.reduce((sum, s) => sum + s, 0),
     );
-    const matches = EXPERIENCE[0]?.period.match(/\b(19\d{2}|20\d{2})\b/g);
-    const maxY = matches ? Math.max(...matches.map(Number)) : 2025;
+    const matches = EXPERIENCE.flatMap((item) => item.period.match(/\b(19\d{2}|20\d{2})\b/g) ?? []);
+    const maxY = matches.length ? Math.max(...matches.map(Number)) : 2025;
     return { cum: c, tlYears: total, topYear: maxY };
   }, [EXPERIENCE, JOB_YEARS_SPAN]);
 
@@ -955,6 +956,37 @@ export function AboutBook({
                             </li>
                           ))}
                         </ol>
+                      </div>
+                    )}
+
+                    {SKILL_GROUPS.length > 0 && (
+                      <div
+                        className="book-section skills"
+                        aria-label="Core skills"
+                      >
+                        <h2 className="skills-title">Core skills</h2>
+                        <div className="skills-list">
+                          {SKILL_GROUPS.map((group, i) => (
+                            <div
+                              key={`${group.category}-${i}`}
+                              className="skills-group"
+                            >
+                              <h3 className="skills-category">
+                                {group.category}
+                              </h3>
+                              <ul className="skills-tags">
+                                {group.skills.map((skill, j) => (
+                                  <li
+                                    key={`${skill}-${j}`}
+                                    className="skill-tag"
+                                  >
+                                    {skill}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>

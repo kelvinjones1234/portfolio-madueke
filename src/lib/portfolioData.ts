@@ -31,10 +31,14 @@ export async function getPublishedContent(): Promise<SiteContent> {
   } catch (error) {
     // Visible in Vercel → Logs: the live site can't reach the database.
     console.error("[portfolio] Database read failed, serving published.json fallback:", error);
+    const fallback = publishedFallback as typeof publishedFallback & {
+      education?: SiteContent["education"];
+      skillGroups?: SiteContent["skillGroups"];
+    };
     return {
-      ...publishedFallback,
-      education:
-        (publishedFallback as { education?: SiteContent["education"] }).education ?? [],
+      ...fallback,
+      education: fallback.education ?? [],
+      skillGroups: fallback.skillGroups ?? [],
     } as SiteContent;
   }
 }

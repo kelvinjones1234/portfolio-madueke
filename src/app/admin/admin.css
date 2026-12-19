@@ -1271,3 +1271,23 @@ body:has(.admin-shell) {
 .admin-edu-section .admin-list-head {
   margin-top: 0;
 }
+
+/* Skills page: category + skill list rows */
+.admin-exp-head.admin-skills-head,
+.admin-exp-row.admin-skills-row {
+  grid-template-columns: minmax(160px, 1fr) minmax(240px, 2.4fr) auto;
+}
+
+.admin-skills-row {
+  align-items: start;
+}
+
+.admin-skills-row .admin-row-actions {
+  padding-top: 2px;
+}
+
+@media (max-width: 820px) {
+  .admin-exp-row.admin-skills-row {
+    grid-template-columns: 1fr;
+  }
+}

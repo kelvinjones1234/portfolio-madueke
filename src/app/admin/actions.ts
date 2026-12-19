@@ -12,6 +12,7 @@ import {
   readContent,
   replaceEducation,
   replaceExperience,
+  replaceSkillGroups,
   updateBrand,
   updateProject,
   type SiteBrand,
@@ -25,6 +26,7 @@ import type {
   ExperienceEntry,
   PortfolioProject,
   ProjectSlide,
+  SkillGroup,
 } from "@/data/portfolio";
 
 export type ActionState = { ok: boolean; message: string } | null;
@@ -392,6 +394,34 @@ export async function saveEducation(_prev: ActionState, fd: FormData): Promise<A
     await replaceEducation(education);
     await revalidateSite();
     return ok("Education saved.");
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Could not save.");
+  }
+}
+
+/* ---------- core skills ---------- */
+
+export async function saveSkills(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    await requireAdmin();
+    const count = getInt(fd, "rowCount", "Row count", 0, 100);
+    const skillGroups: SkillGroup[] = [];
+
+    for (let i = 0; i < count; i++) {
+      const category = getRequired(fd, `category_${i}`, `Row ${i + 1} category`);
+      const skills = getText(fd, `skills_${i}`)
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (skills.length === 0) {
+        throw new Error(`Row ${i + 1}: add at least one skill.`);
+      }
+      skillGroups.push({ category, skills });
+    }
+
+    await replaceSkillGroups(skillGroups);
+    await revalidateSite();
+    return ok("Core skills saved.");
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Could not save.");
   }

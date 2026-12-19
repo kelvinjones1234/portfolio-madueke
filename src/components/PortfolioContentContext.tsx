@@ -7,6 +7,7 @@ import {
   EXPERIENCE,
   JOB_YEARS_SPAN,
   PROJECTS,
+  SKILL_GROUPS,
 } from "@/data/portfolio";
 import type { SiteContent } from "@/lib/contentStore";
 
@@ -15,6 +16,7 @@ const defaultContent: SiteContent = {
   projects: PROJECTS,
   experience: EXPERIENCE,
   education: EDUCATION,
+  skillGroups: SKILL_GROUPS,
   jobYearsSpan: JOB_YEARS_SPAN,
 };
 

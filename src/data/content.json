@@ -166,18 +166,42 @@
     }
   ],
   "experience": [
-    { "period": "2024–2025", "company": "Squid", "role": "Design Lead", "projectId": "squid" },
-    { "period": "2023", "company": "Metadrop", "role": "Design Lead", "projectId": "metadrop" },
-    { "period": "2022–2023", "company": "WalletConnect", "role": "Head of Design", "projectId": "walletconnect" },
-    { "period": "2021–2022", "company": "Zora", "role": "Product Designer", "projectId": "zora" },
-    { "period": "2021", "company": "Mozilla Labs", "role": "Design Lead", "projectId": null },
-    { "period": "2018–2021", "company": "Status", "role": "Design Lead", "projectId": "status" },
-    { "period": "2017–2018", "company": "Aintu", "role": "Product Designer", "projectId": null },
-    { "period": "2016–2017", "company": "Opera", "role": "Product Designer", "projectId": "opera" },
-    { "period": "2015–2016", "company": "Explain Everything", "role": "Product Designer", "projectId": null },
-    { "period": "2013–2015", "company": "Intive", "role": "Designer", "projectId": null },
-    { "period": "2012–2013", "company": "Good / BlackBerry", "role": "Designer", "projectId": null }
+    { "period": "2024 – Present", "company": "Independent Projects", "role": "Full-Stack Web Developer", "projectId": null },
+    { "period": "January 2025 – October 2026", "company": "Bugaking Global Limited (NYSC)", "role": "Web Developer / Digital Products", "projectId": null },
+    { "period": "July 2021 – September 2022", "company": "Vet Planet Veterinary Center, Abuja", "role": "Website Administrator", "projectId": null },
+    { "period": "2020", "company": "BEXASOM Secondary School, Mpape, Abuja", "role": "Teacher", "projectId": null },
+    { "period": "2017", "company": "General Chris Abutu Garba", "role": "Office Steward", "projectId": null }
   ],
-  "education": [],
-  "jobYearsSpan": [2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2]
+  "education": [
+    { "school": "The Federal Polytechnic, Bida, Nigeria", "year": "2022 – 2024", "certificate": "Higher National Diploma (HND)" },
+    { "school": "The Federal Polytechnic, Bida, Nigeria", "year": "2018 – 2021", "certificate": "National Diploma (ND)" },
+    { "school": "Army Day Secondary School, Mambilla Barracks, Maitama, Abuja", "year": "2010 – 2017", "certificate": "Senior School Certificate Examination (SSCE)" }
+  ],
+  "skillGroups": [
+    {
+      "category": "Frontend",
+      "skills": ["JavaScript (ES6+)", "React.js", "Next.js", "HTML5", "CSS3", "Tailwind CSS", "responsive design"]
+    },
+    {
+      "category": "Backend & APIs",
+      "skills": ["Python", "Django", "Django REST Framework", "REST APIs", "server-side application development"]
+    },
+    {
+      "category": "Databases & Infrastructure",
+      "skills": ["PostgreSQL", "SQLite", "Prisma", "Supabase", "Vercel", "Cloudflare R2"]
+    },
+    {
+      "category": "Integrations",
+      "skills": ["Paystack", "Monnify", "payment workflows", "webhooks", "AI API integration"]
+    },
+    {
+      "category": "Tools",
+      "skills": ["Git", "GitHub", "Postman", "SEO plugins"]
+    },
+    {
+      "category": "Sales & Marketing",
+      "skills": ["Customer and market research", "product positioning", "copy"]
+    }
+  ],
+  "jobYearsSpan": [2, 2, 2, 1, 3]
 }
