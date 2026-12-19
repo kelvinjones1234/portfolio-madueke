@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { animate, motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import type { ProjectId } from "@/data/portfolio";
 import { usePortfolioContent } from "@/components/PortfolioContentContext";
 import { copyToClipboard } from "@/lib/helsinkiTime";
@@ -105,8 +111,11 @@ export function AboutBook({
   onBookIntro,
   onOpenProjectById,
 }: AboutBookProps) {
-  const { brand: BRAND, experience: EXPERIENCE, jobYearsSpan: JOB_YEARS_SPAN } =
-    usePortfolioContent();
+  const {
+    brand: BRAND,
+    experience: EXPERIENCE,
+    jobYearsSpan: JOB_YEARS_SPAN,
+  } = usePortfolioContent();
   const [copiedEmail, setCopiedEmail] = useState(false);
   // Stays true through the entire exit slide; cleared only after tucking back under the stack.
   const [shown, setShown] = useState(isOpen);
@@ -125,15 +134,22 @@ export function AboutBook({
     const spans = JOB_YEARS_SPAN.length > 0 ? JOB_YEARS_SPAN : [1];
     const c = spans.reduce<number[]>(
       (acc, _, n) => (acc.push(n ? acc[n - 1] + spans[n - 1] : 0), acc),
-      []
+      [],
     );
-    const total = Math.max(2, spans.reduce((sum, s) => sum + s, 0));
+    const total = Math.max(
+      2,
+      spans.reduce((sum, s) => sum + s, 0),
+    );
     const matches = EXPERIENCE[0]?.period.match(/\b(19\d{2}|20\d{2})\b/g);
     const maxY = matches ? Math.max(...matches.map(Number)) : 2025;
     return { cum: c, tlYears: total, topYear: maxY };
   }, [EXPERIENCE, JOB_YEARS_SPAN]);
 
-  const [shellSize, setShellSize] = useState<{ w: number; h: number; top: number } | null>(null);
+  const [shellSize, setShellSize] = useState<{
+    w: number;
+    h: number;
+    top: number;
+  } | null>(null);
 
   const shellRef = useRef<HTMLDivElement | null>(null);
   const bookScrollRef = useRef<HTMLDivElement | null>(null);
@@ -153,8 +169,14 @@ export function AboutBook({
 
   const coverTiltX = useMotionValue(0);
   const coverTiltY = useMotionValue(0);
-  const springCoverTiltX = useSpring(coverTiltX, { stiffness: 220, damping: 24 });
-  const springCoverTiltY = useSpring(coverTiltY, { stiffness: 220, damping: 24 });
+  const springCoverTiltX = useSpring(coverTiltX, {
+    stiffness: 220,
+    damping: 24,
+  });
+  const springCoverTiltY = useSpring(coverTiltY, {
+    stiffness: 220,
+    damping: 24,
+  });
 
   const sizeTimeline = useCallback(() => {
     const scroll = bookScrollRef.current;
@@ -174,7 +196,10 @@ export function AboutBook({
 
       let k = 0;
       while (k < JOB_YEARS_SPAN.length - 1 && u >= cum[k + 1]) k++;
-      const idx = Math.min(JOB_YEARS_SPAN.length - 1, k + (u - cum[k]) / JOB_YEARS_SPAN[k]);
+      const idx = Math.min(
+        JOB_YEARS_SPAN.length - 1,
+        k + (u - cum[k]) / JOB_YEARS_SPAN[k],
+      );
 
       tlJobRefs.current.forEach((li, j) => {
         if (!li) return;
@@ -201,7 +226,7 @@ export function AboutBook({
         sp.style.opacity = (0.3 + 0.7 * Math.max(0, 1 - d / 3.5)).toFixed(2);
       });
     },
-    [JOB_YEARS_SPAN, cum, tlYears]
+    [JOB_YEARS_SPAN, cum, tlYears],
   );
 
   const updateTimeline = useCallback(
@@ -210,7 +235,8 @@ export function AboutBook({
       const tl = tlElRef.current;
       if (!scroll || !tl) return;
 
-      const top = tl.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+      const top =
+        tl.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
       const p = Math.min(1, Math.max(0, -top / TL_SPAN));
       if (immediate || reduceMotion) {
         rawTimelineP.jump(p);
@@ -220,7 +246,7 @@ export function AboutBook({
         rawTimelineP.set(p);
       }
     },
-    [applyTimelineFrame, rawTimelineP, smoothTimelineP, reduceMotion]
+    [applyTimelineFrame, rawTimelineP, smoothTimelineP, reduceMotion],
   );
 
   useEffect(() => {
@@ -241,7 +267,9 @@ export function AboutBook({
       const top = shell.offsetTop;
       if (w > 0 && h > 0) {
         setShellSize((prev) =>
-          prev && prev.w === w && prev.h === h && prev.top === top ? prev : { w, h, top }
+          prev && prev.w === w && prev.h === h && prev.top === top
+            ? prev
+            : { w, h, top },
         );
       }
       sizeTimeline();
@@ -265,7 +293,13 @@ export function AboutBook({
     applyTimelineFrame(0);
     setShown(false);
     onExitedRef.current?.();
-  }, [applyTimelineFrame, coverTiltX, coverTiltY, rawTimelineP, smoothTimelineP]);
+  }, [
+    applyTimelineFrame,
+    coverTiltX,
+    coverTiltY,
+    rawTimelineP,
+    smoothTimelineP,
+  ]);
 
   // Open / close flip-book choreography
   useEffect(() => {
@@ -275,7 +309,7 @@ export function AboutBook({
         () => {
           if (isOpenRef.current) onOpenBook();
         },
-        reduceMotion ? 0 : 520
+        reduceMotion ? 0 : 520,
       );
       return () => window.clearTimeout(t);
     }
@@ -287,7 +321,7 @@ export function AboutBook({
       () => {
         if (!isOpenRef.current) finishExit();
       },
-      reduceMotion ? 0 : Math.round(ABOUT_SLIDE_S * 1000) + 120
+      reduceMotion ? 0 : Math.round(ABOUT_SLIDE_S * 1000) + 120,
     );
     return () => window.clearTimeout(t);
   }, [isOpen, reduceMotion, onOpenBook, finishExit]);
@@ -317,14 +351,22 @@ export function AboutBook({
   const tabHeight = isDesktopLayout ? DESKTOP_TAB_HEIGHT : MOBILE_TAB_HEIGHT;
   const folderSvg = useMemo(() => {
     if (!shellSize) return null;
-    return buildFolderSvgGeometry(shellSize.w, shellSize.h, tabX, 146, isDesktopLayout, 44);
+    return buildFolderSvgGeometry(
+      shellSize.w,
+      shellSize.h,
+      tabX,
+      146,
+      isDesktopLayout,
+      44,
+    );
   }, [shellSize, tabX, isDesktopLayout]);
 
   // Clip About strictly at Card 0's solid top shoulder so it never peeks out
   // through the left/right gaps created by the tilted stacked cards below it.
   const vh = viewportHeight ?? shellSize?.h ?? 900;
   const openMaskY = isDesktopLayout ? vh : vh + 80 + tabHeight;
-  const closedMaskY = stackTopPx !== null ? stackTopPx + tabHeight - 2 : openMaskY;
+  const closedMaskY =
+    stackTopPx !== null ? stackTopPx + tabHeight - 2 : openMaskY;
   const targetMaskY = isOpen ? openMaskY : closedMaskY;
   const card0OpenDelay = Math.max(0, folderCount - 1) * 0.025;
 
@@ -456,7 +498,12 @@ export function AboutBook({
         >
           <div
             className="diecut-svg-layer"
-            style={{ "--fill": "#222329", "--stroke": "#414149" } as React.CSSProperties}
+            style={
+              {
+                "--fill": "#222329",
+                "--stroke": "#414149",
+              } as React.CSSProperties
+            }
           >
             {folderSvg && (
               <svg
@@ -503,7 +550,11 @@ export function AboutBook({
             About
           </h2>
 
-          <div className={`book${bookOpen ? " is-open" : ""}`} tabIndex={0} aria-label="About">
+          <div
+            className={`book${bookOpen ? " is-open" : ""}`}
+            tabIndex={0}
+            aria-label="About"
+          >
             <motion.div
               key={sessionKey}
               className="book-stage"
@@ -516,7 +567,12 @@ export function AboutBook({
                   ? { duration: 0 }
                   : !bookOpen
                     ? { duration: BOOK_CLOSE_S, ease: BOOK_CLOSE_EASE }
-                    : { type: "spring", stiffness: 120, damping: 24, mass: 1.05 }
+                    : {
+                        type: "spring",
+                        stiffness: 120,
+                        damping: 24,
+                        mass: 1.05,
+                      }
               }
             >
               <motion.div
@@ -534,7 +590,12 @@ export function AboutBook({
                     ? { duration: 0 }
                     : !bookOpen
                       ? { duration: BOOK_CLOSE_S, ease: BOOK_CLOSE_EASE }
-                      : { type: "spring", stiffness: 86, damping: 18, mass: 1.15 }
+                      : {
+                          type: "spring",
+                          stiffness: 86,
+                          damping: 18,
+                          mass: 1.15,
+                        }
                 }
               >
                 <motion.div
@@ -559,19 +620,35 @@ export function AboutBook({
                     className="cover-blob a"
                     animate={
                       animateBlobs
-                        ? { x: [0, -8, 4, 0], y: [0, 8, -4, 0], scale: [1, 1.03, 0.99, 1] }
+                        ? {
+                            x: [0, -8, 4, 0],
+                            y: [0, 8, -4, 0],
+                            scale: [1, 1.03, 0.99, 1],
+                          }
                         : undefined
                     }
-                    transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
+                    transition={{
+                      duration: 11,
+                      repeat: Infinity,
+                      ease: "easeInOut",
+                    }}
                   />
                   <motion.span
                     className="cover-blob b"
                     animate={
                       animateBlobs
-                        ? { x: [0, 7, -5, 0], y: [0, -7, 4, 0], scale: [1, 0.97, 1.02, 1] }
+                        ? {
+                            x: [0, 7, -5, 0],
+                            y: [0, -7, 4, 0],
+                            scale: [1, 0.97, 1.02, 1],
+                          }
                         : undefined
                     }
-                    transition={{ duration: 13, repeat: Infinity, ease: "easeInOut" }}
+                    transition={{
+                      duration: 13,
+                      repeat: Infinity,
+                      ease: "easeInOut",
+                    }}
                   />
                   <span className="mono cover-meta">{BRAND.name}</span>
                   <h2>Hi</h2>
@@ -599,16 +676,16 @@ export function AboutBook({
                     <div className="book-section bio">
                       <div className="bio-head">
                         <h2 className="bio-title">I’m {BRAND.shortName}</h2>
-                        <span
-                          className="mono"
-                          style={{ fontSize: "12px", color: "var(--color-text-secondary)" }}
-                        >
-                          {BRAND.pronunciation}
-                        </span>
                       </div>
 
                       {BRAND.bioParagraphs.slice(0, 2).map((para, i) => (
-                        <h2 key={i} className={bioParaClass(i, BRAND.bioParagraphs.length)}>
+                        <h2
+                          key={i}
+                          className={bioParaClass(
+                            i,
+                            BRAND.bioParagraphs.length,
+                          )}
+                        >
                           {para}
                         </h2>
                       ))}
@@ -632,15 +709,55 @@ export function AboutBook({
                           stroke="#414149"
                           strokeWidth="2"
                         />
-                        <line x1="94" y1="24" x2="94" y2="169" stroke="#414149" strokeWidth="2" />
-                        <line x1="24" y1="96" x2="164" y2="96" stroke="#414149" strokeWidth="2" />
-                        <rect x="274" y="28" width="118" height="94" rx="8" fill="#F2F0ED" />
+                        <line
+                          x1="94"
+                          y1="24"
+                          x2="94"
+                          y2="169"
+                          stroke="#414149"
+                          strokeWidth="2"
+                        />
+                        <line
+                          x1="24"
+                          y1="96"
+                          x2="164"
+                          y2="96"
+                          stroke="#414149"
+                          strokeWidth="2"
+                        />
+                        <rect
+                          x="274"
+                          y="28"
+                          width="118"
+                          height="94"
+                          rx="8"
+                          fill="#F2F0ED"
+                        />
                         <circle cx="316" cy="70" r="24" fill="#E47755" />
                         <circle cx="350" cy="86" r="18" fill="#303138" />
                         <circle cx="352" cy="54" r="13" fill="#EC9579" />
-                        <rect x="36" y="216" width="348" height="12" rx="4" fill="#414149" />
-                        <rect x="56" y="228" width="10" height="72" fill="#303138" />
-                        <rect x="354" y="228" width="10" height="72" fill="#303138" />
+                        <rect
+                          x="36"
+                          y="216"
+                          width="348"
+                          height="12"
+                          rx="4"
+                          fill="#414149"
+                        />
+                        <rect
+                          x="56"
+                          y="228"
+                          width="10"
+                          height="72"
+                          fill="#303138"
+                        />
+                        <rect
+                          x="354"
+                          y="228"
+                          width="10"
+                          height="72"
+                          fill="#303138"
+                        />
                         <rect
                           x="148"
                           y="106"
@@ -651,17 +768,54 @@ export function AboutBook({
                           stroke="#686970"
                           strokeWidth="2"
                         />
-                        <rect x="160" y="118" width="44" height="64" rx="4" fill="#E47755" />
-                        <rect x="210" y="118" width="62" height="29" rx="4" fill="#303138" />
-                        <rect x="210" y="153" width="62" height="29" rx="4" fill="#F2F0ED" />
-                        <rect x="210" y="194" width="12" height="22" fill="#686970" />
-                        <rect x="306" y="192" width="18" height="24" rx="4" fill="#F2F0ED" />
+                        <rect
+                          x="160"
+                          y="118"
+                          width="44"
+                          height="64"
+                          rx="4"
+                          fill="#E47755"
+                        />
+                        <rect
+                          x="210"
+                          y="118"
+                          width="62"
+                          height="29"
+                          rx="4"
+                          fill="#303138"
+                        />
+                        <rect
+                          x="210"
+                          y="153"
+                          width="62"
+                          height="29"
+                          rx="4"
+                          fill="#F2F0ED"
+                        />
+                        <rect
+                          x="210"
+                          y="194"
+                          width="12"
+                          height="22"
+                          fill="#686970"
+                        />
+                        <rect
+                          x="306"
+                          y="192"
+                          width="18"
+                          height="24"
+                          rx="4"
+                          fill="#F2F0ED"
+                        />
                       </svg>
 
                       {BRAND.bioParagraphs.slice(2).map((para, i) => (
                         <h2
                           key={i + 2}
-                          className={bioParaClass(i + 2, BRAND.bioParagraphs.length)}
+                          className={bioParaClass(
+                            i + 2,
+                            BRAND.bioParagraphs.length,
+                          )}
                         >
                           {para}
                         </h2>
@@ -674,7 +828,11 @@ export function AboutBook({
                           className="link primary"
                           whileHover={{ y: -1 }}
                           whileTap={{ scale: 0.97 }}
-                          transition={{ type: "spring", stiffness: 420, damping: 26 }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 420,
+                            damping: 26,
+                          }}
                         >
                           <h3>Book an intro call</h3>
                           <span aria-hidden="true">→</span>
@@ -685,7 +843,11 @@ export function AboutBook({
                           className="link"
                           whileHover={{ y: -1 }}
                           whileTap={{ scale: 0.97 }}
-                          transition={{ type: "spring", stiffness: 420, damping: 26 }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 420,
+                            damping: 26,
+                          }}
                         >
                           <h3 className="mono">{BRAND.email}</h3>
                           <span>{copiedEmail ? "Copied ✓" : "Copy"}</span>
@@ -693,26 +855,35 @@ export function AboutBook({
                       </div>
 
                       {BRAND.engagementTerms && (
-                        <p className="engagement mono">{BRAND.engagementTerms}</p>
+                        <p className="engagement mono">
+                          {BRAND.engagementTerms}
+                        </p>
                       )}
                     </div>
 
-                    <div ref={tlElRef} className="book-section timeline" aria-label="Career timeline">
+                    <div
+                      ref={tlElRef}
+                      className="book-section timeline"
+                      aria-label="Career timeline"
+                    >
                       <div ref={tlStickyRef} className="timeline-sticky">
                         <h2 className="timeline-label">Work experience</h2>
                         <div className="timeline-dashes" aria-hidden="true">
-                          {Array.from({ length: (tlYears - 1) * DASH_STEPS + 1 }, (_, i) => (
-                            <div
-                              key={i}
-                              className={`timeline-dash${i % DASH_STEPS === 0 ? " is-year" : ""}`}
-                            >
-                              <span
-                                ref={(el) => {
-                                  tlDashRefs.current[i] = el;
-                                }}
-                              />
-                            </div>
-                          ))}
+                          {Array.from(
+                            { length: (tlYears - 1) * DASH_STEPS + 1 },
+                            (_, i) => (
+                              <div
+                                key={i}
+                                className={`timeline-dash${i % DASH_STEPS === 0 ? " is-year" : ""}`}
+                              >
+                                <span
+                                  ref={(el) => {
+                                    tlDashRefs.current[i] = el;
+                                  }}
+                                />
+                              </div>
+                            ),
+                          )}
                         </div>
 
                         <ol className="timeline-years">
@@ -741,10 +912,14 @@ export function AboutBook({
                                 role={hasProject ? "button" : undefined}
                                 tabIndex={hasProject ? 0 : undefined}
                                 onClick={() => {
-                                  if (item.projectId) onOpenProjectById(item.projectId);
+                                  if (item.projectId)
+                                    onOpenProjectById(item.projectId);
                                 }}
                                 onKeyDown={(e) => {
-                                  if (item.projectId && (e.key === "Enter" || e.key === " ")) {
+                                  if (
+                                    item.projectId &&
+                                    (e.key === "Enter" || e.key === " ")
+                                  ) {
                                     e.preventDefault();
                                     onOpenProjectById(item.projectId);
                                   }
