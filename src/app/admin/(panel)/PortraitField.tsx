@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { uploadProjectImageAction } from "@/app/admin/actions";
 
 /**
@@ -17,8 +17,18 @@ export function PortraitField({
   const [url, setUrl] = useState(initialUrl);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [uploadedImages, setUploadedImages] = useState<{ name: string; url: string }[]>([]);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const hiddenRef = useRef<HTMLInputElement | null>(null);
+
+  const libraryImages = useMemo(() => {
+    const seen = new Set<string>();
+    return [...availableImages, ...uploadedImages].filter((img) => {
+      if (seen.has(img.url)) return false;
+      seen.add(img.url);
+      return true;
+    });
+  }, [availableImages, uploadedImages]);
 
   useEffect(() => {
     const form = hiddenRef.current?.form;
@@ -46,6 +56,7 @@ export function PortraitField({
       return;
     }
     setUrl(res.url);
+    setUploadedImages((prev) => [...prev, { name: res.name, url: res.url }]);
   };
 
   return (
@@ -88,7 +99,7 @@ export function PortraitField({
               Remove
             </button>
           )}
-          {availableImages.length > 0 && (
+          {libraryImages.length > 0 && (
             <select
               aria-label="Pick portrait from uploaded library"
               value=""
@@ -96,7 +107,7 @@ export function PortraitField({
               className="admin-slides-library-select"
             >
               <option value="">Pick uploaded…</option>
-              {availableImages.map((img) => (
+              {libraryImages.map((img) => (
                 <option key={img.url} value={img.url}>
                   {img.name}
                 </option>

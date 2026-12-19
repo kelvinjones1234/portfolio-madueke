@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import type { ActionState } from "@/app/admin/actions";
+import { broadcastContentUpdate } from "@/lib/liveContentSync";
 
 type Action = (prev: ActionState, fd: FormData) => Promise<ActionState>;
 
@@ -33,9 +34,9 @@ export function ActionForm({
   const [state, formAction, pending] = useActionState(action, null);
 
   useEffect(() => {
-    if (resetOnSuccess && state?.ok) {
-      formRef.current?.reset();
-    }
+    if (!state?.ok) return;
+    if (resetOnSuccess) formRef.current?.reset();
+    broadcastContentUpdate();
   }, [resetOnSuccess, state]);
 
   const barClass = [

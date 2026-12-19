@@ -74,6 +74,20 @@ body:has(.admin-shell) {
   white-space: nowrap;
 }
 
+.admin-brand-logo {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.admin-login-brand .admin-brand-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
 .admin-badge {
   font-family: var(--ad-mono);
   font-size: 10px;

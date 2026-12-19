@@ -1,8 +1,14 @@
+import { createHash } from "node:crypto";
 import { cacheLife, cacheTag } from "next/cache";
 import publishedFallback from "@/data/published.json";
 import { readContent, type SiteContent } from "@/lib/contentStore";
 
 export const PORTFOLIO_CACHE_TAG = "portfolio-content";
+
+/** Short fingerprint of the published content, used by open pages to detect changes. */
+export function contentVersion(content: SiteContent): string {
+  return createHash("sha256").update(JSON.stringify(content)).digest("hex").slice(0, 16);
+}
 
 /**
  * Cached until the data actually changes:

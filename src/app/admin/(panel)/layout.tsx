@@ -11,6 +11,15 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
       <header className="admin-header">
         <div className="admin-header-inner">
           <Link href="/admin" className="admin-brand">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.svg"
+              alt=""
+              width={24}
+              height={24}
+              className="admin-brand-logo"
+              draggable={false}
+            />
             <span>Portfolio</span>
             <span className="admin-badge">Admin</span>
           </Link>

@@ -650,7 +650,18 @@ export function AboutBook({
                       ease: "easeInOut",
                     }}
                   />
-                  <span className="mono cover-meta">{BRAND.name}</span>
+                  <div className="cover-top">
+                    <span className="mono cover-meta">{BRAND.name}</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/logo.svg"
+                      alt=""
+                      width={42}
+                      height={42}
+                      className="cover-logo"
+                      draggable={false}
+                    />
+                  </div>
                   <h2>Hi</h2>
                   <span className="mono cover-meta">Open →</span>
                 </motion.div>

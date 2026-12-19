@@ -267,8 +267,18 @@ a {
 }
 
 .nav-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   text-align: left;
   transition: color var(--transition-fast);
+}
+
+.nav-brand-logo {
+  display: block;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
 }
 
 .nav-brand:hover {
@@ -1345,6 +1355,23 @@ a {
   font-size: 12px;
   position: relative;
   z-index: 1;
+}
+
+.cover-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  position: relative;
+  z-index: 1;
+}
+
+.cover-logo {
+  display: block;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  flex-shrink: 0;
 }
 
 .cover-blob {

@@ -49,6 +49,16 @@ export function SlidesEditor({
   const [slides, setSlides] = useState<EditableSlide[]>(() => toInitialEditable(initialSlides));
   const [uploading, setUploading] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadedImages, setUploadedImages] = useState<{ name: string; url: string }[]>([]);
+
+  const libraryImages = useMemo(() => {
+    const seen = new Set<string>();
+    return [...availableImages, ...uploadedImages].filter((img) => {
+      if (seen.has(img.url)) return false;
+      seen.add(img.url);
+      return true;
+    });
+  }, [availableImages, uploadedImages]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const hiddenInputRef = useRef<HTMLInputElement | null>(null);
@@ -82,6 +92,7 @@ export function SlidesEditor({
     setUploadError(null);
 
     const added: EditableSlide[] = [];
+    const addedLibrary: { name: string; url: string }[] = [];
     for (let i = 0; i < files.length; i++) {
       setUploading(
         files.length > 1 ? `Uploading ${i + 1} of ${files.length}…` : "Uploading image…",
@@ -99,10 +110,14 @@ export function SlidesEditor({
         caption: "",
         layout: "wide",
       });
+      addedLibrary.push({ name: res.name, url: res.url });
     }
 
     if (added.length > 0) {
       setSlides((prev) => [...prev, ...added]);
+    }
+    if (addedLibrary.length > 0) {
+      setUploadedImages((prev) => [...prev, ...addedLibrary]);
     }
     setUploading(null);
   };
@@ -170,7 +185,7 @@ export function SlidesEditor({
             + Add URL
           </button>
 
-          {availableImages.length > 0 && (
+          {libraryImages.length > 0 && (
             <select
               aria-label="Pick from uploaded library"
               value=""
@@ -178,7 +193,7 @@ export function SlidesEditor({
               className="admin-slides-library-select"
             >
               <option value="">Pick uploaded…</option>
-              {availableImages.map((img) => (
+              {libraryImages.map((img) => (
                 <option key={img.url} value={img.url}>
                   {img.name}
                 </option>

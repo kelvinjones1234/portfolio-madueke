@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { MotionConfig } from "framer-motion";
 import type { ProjectId } from "@/data/portfolio";
 import type { SiteContent } from "@/lib/contentStore";
@@ -10,6 +11,7 @@ import { FolderCabinet, type FolderCabinetHandle } from "@/components/FolderCabi
 import { HeroBackdrop } from "@/components/HeroBackdrop";
 import { PortfolioContentProvider, usePortfolioContent } from "@/components/PortfolioContentContext";
 import { PEEKING_TAB_OFFSET_Y, computeStackTop } from "@/lib/folderGeometry";
+import { subscribeContentUpdates } from "@/lib/liveContentSync";
 
 function subscribeReducedMotion(onChange: () => void) {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -36,6 +38,7 @@ export function PortfolioShell({ content }: { content?: SiteContent }) {
 }
 
 function PortfolioShellInner() {
+  const router = useRouter();
   const { projects } = usePortfolioContent();
   const count = projects.length;
   const [viewport, setViewport] = useState<{ w: number; h: number } | null>(null);
@@ -245,6 +248,78 @@ function PortfolioShellInner() {
       window.clearTimeout(aboutCloseTimerRef.current);
     };
   }, []);
+
+  // Keep an already-open portfolio in sync with admin saves: instant across this browser's
+  // tabs, and checked on focus/visibility plus a slow background check for other devices.
+  useEffect(() => {
+    let currentVersion: string | null = null;
+    let disposed = false;
+    let checking = false;
+    let generation = 0;
+
+    const check = async () => {
+      if (disposed || checking || document.visibilityState !== "visible") return;
+      if (currentVersion === null) return;
+      const gen = generation;
+      checking = true;
+      try {
+        const res = await fetch("/api/content-version", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { version?: string };
+        if (disposed || gen !== generation || typeof data.version !== "string") return;
+        if (data.version !== currentVersion) {
+          currentVersion = data.version;
+          router.refresh();
+        }
+      } catch {
+        // Transient network error; the next check retries.
+      } finally {
+        checking = false;
+      }
+    };
+
+    const init = async () => {
+      if (disposed || currentVersion !== null || document.visibilityState !== "visible") return;
+      const gen = generation;
+      try {
+        const res = await fetch("/api/content-version", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { version?: string };
+        if (disposed || gen !== generation || typeof data.version !== "string") return;
+        if (currentVersion === null) currentVersion = data.version;
+      } catch {
+        // Retried on the next visible/focus event.
+      }
+    };
+
+    void init();
+    const intervalId = window.setInterval(() => {
+      if (currentVersion === null) void init();
+      else void check();
+    }, 20000);
+
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (currentVersion === null) void init();
+      else void check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+
+    const unsubscribe = subscribeContentUpdates(() => {
+      generation++;
+      currentVersion = null;
+      router.refresh();
+    });
+
+    return () => {
+      disposed = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+      unsubscribe();
+    };
+  }, [router]);
 
   // Global keyboard shortcuts
   useEffect(() => {

@@ -228,7 +228,16 @@ export function HeroBackdrop({
             whileTap={{ scale: 0.97 }}
             transition={{ type: "spring", stiffness: 420, damping: 28 }}
           >
-            {BRAND.name}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.svg"
+              alt=""
+              width={26}
+              height={26}
+              className="nav-brand-logo"
+              draggable={false}
+            />
+            <span>{BRAND.name}</span>
           </motion.button>
 
           <motion.span variants={navItemReveal} className="nav-item nav-desktop-only is-muted">

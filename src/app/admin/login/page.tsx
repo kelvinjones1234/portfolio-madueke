@@ -13,7 +13,16 @@ export default function LoginPage() {
     <main className="admin-shell admin-login-wrap">
       <div className="admin-login-card">
         <div className="admin-login-head">
-          <div className="admin-brand">
+          <div className="admin-brand admin-login-brand">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.svg"
+              alt=""
+              width={34}
+              height={34}
+              className="admin-brand-logo"
+              draggable={false}
+            />
             <span>Portfolio</span>
             <span className="admin-badge">Admin</span>
           </div>
