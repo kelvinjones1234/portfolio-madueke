@@ -129,22 +129,27 @@ function ImageSlideCard({
   index: number;
 }) {
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const [portrait, setPortrait] = useState(false);
+  const [aspect, setAspect] = useState<number | null>(null);
 
-  const detectOrientation = useCallback(() => {
+  const measureAspect = useCallback(() => {
     const img = imgRef.current;
     if (!img || img.naturalWidth === 0 || img.naturalHeight === 0) return;
-    setPortrait(img.naturalHeight > img.naturalWidth);
+    setAspect(img.naturalWidth / img.naturalHeight);
   }, []);
 
   useEffect(() => {
-    if (imgRef.current?.complete) detectOrientation();
-  }, [detectOrientation]);
+    if (imgRef.current?.complete) measureAspect();
+  }, [measureAspect]);
 
   return (
     <div
-      className={`gallery-frame ${portrait ? "frame-portrait" : "frame-wide"}`}
-      style={{ "--i": index } as React.CSSProperties}
+      className="gallery-frame frame-image"
+      style={
+        {
+          "--i": index,
+          ...(aspect !== null ? { "--slide-aspect": aspect } : null),
+        } as React.CSSProperties
+      }
     >
       <div
         className="frame-inner"
@@ -159,13 +164,7 @@ function ImageSlideCard({
           src={slide.url}
           alt={slide.caption || projectName}
           draggable={false}
-          onLoad={detectOrientation}
-          style={{
-            width: "100%",
-            height: "auto",
-            flex: "0 0 auto",
-            display: "block",
-          }}
+          onLoad={measureAspect}
         />
         {slide.caption && (
           <div
@@ -2754,7 +2753,8 @@ function FolderSheet({
                 <h3>Time</h3>
                 <h3 className="time mono">{project.time}</h3>
               </div>
-              {project.collaborators.length > 0 && (
+              {Array.isArray(project.collaborators) &&
+                project.collaborators.length > 0 && (
                 <div className="pill-row">
                   <h3>With</h3>
                   <div className="friends">

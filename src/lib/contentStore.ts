@@ -71,6 +71,19 @@ function normalizeSlides(raw: unknown): ProjectSlide[] {
   );
 }
 
+function normalizeCollaborators(raw: unknown): PortfolioProject["collaborators"] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (item): item is PortfolioProject["collaborators"][number] =>
+      Boolean(item) &&
+      typeof item === "object" &&
+      typeof (item as { label?: unknown }).label === "string" &&
+      typeof (item as { href?: unknown }).href === "string" &&
+      (item as { label: string }).label.trim().length > 0 &&
+      (item as { href: string }).href.trim().length > 0,
+  );
+}
+
 export async function readContent(): Promise<SiteContent> {
   const [settings, projectRows, experienceRows, educationRows, skillRows] = await Promise.all([
     prisma.siteSettings.findUnique({ where: { id: SETTINGS_ID } }),
@@ -96,7 +109,7 @@ export async function readContent(): Promise<SiteContent> {
     time: p.time,
     tags: p.tags,
     links: p.links as unknown as PortfolioProject["links"],
-    collaborators: p.collaborators as unknown as PortfolioProject["collaborators"],
+    collaborators: normalizeCollaborators(p.collaborators),
     slides: normalizeSlides(p.slides),
   }));
 

@@ -123,12 +123,12 @@ function ProjectFormFields({
             hint="One per line: Label | https://…"
           />
           <Field
-            label="Collaborators"
+            label="Collaborators (optional)"
             name="collaborators"
             defaultValue={asLines(project?.collaborators ?? [])}
             textarea
             rows={3}
-            hint="One per line: Name | https://…"
+            hint="One per line: Name | https://…. Leave blank to hide the With row on the site."
           />
         </div>
       </Section>
