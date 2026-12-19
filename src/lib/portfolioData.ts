@@ -5,24 +5,25 @@ import { readContent, type SiteContent } from "@/lib/contentStore";
 export const PORTFOLIO_CACHE_TAG = "portfolio-content";
 
 /**
- * Cached database read for the public site.
- * - Edits made in the live admin invalidate instantly via updateTag("portfolio-content").
- * - Edits made anywhere else (e.g. from localhost against the same database) can't send that
- *   signal to the deployed server, so the cache also self-refreshes: after `revalidate`
- *   seconds the next visit triggers a background re-read, and the visit after that
- *   shows the new content. No redeploy needed.
- * Falls back to published.json if the database is unavailable or unseeded.
+ * Cached until the data actually changes:
+ * - Saving in the admin invalidates it (updateTag("portfolio-content")).
+ * - If the save happened in another environment (e.g. localhost, same database), that admin
+ *   also pings this deployment's /api/revalidate (see notifyRemoteSites in admin/actions).
+ * It throws on database errors on purpose: a failed read is never cached.
  */
-export async function getPublishedContent(): Promise<SiteContent> {
+async function readCachedContent(): Promise<SiteContent> {
   "use cache";
   cacheTag(PORTFOLIO_CACHE_TAG);
-  cacheLife({ stale: 300, revalidate: 30, expire: 86400 });
+  cacheLife("max");
+  return readContent();
+}
 
+/** Falls back to published.json (uncached, retried next time) if the database is unreachable. */
+export async function getPublishedContent(): Promise<SiteContent> {
   try {
-    return await readContent();
+    return await readCachedContent();
   } catch (error) {
-    // Don't fail silently: this is the signal that the live site can't reach the database
-    // and is showing the (stale) build-time snapshot instead. Visible in Vercel → Logs.
+    // Visible in Vercel → Logs: the live site can't reach the database.
     console.error("[portfolio] Database read failed, serving published.json fallback:", error);
     return publishedFallback as SiteContent;
   }

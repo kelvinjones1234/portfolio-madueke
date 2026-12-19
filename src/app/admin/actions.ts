@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath, updateTag } from "next/cache";
-import { SESSION_COOKIE, adminPassword, expectedSessionToken, safeEqual } from "@/lib/adminAuth";
+import { SESSION_COOKIE, adminPassword, expectedSessionToken, revalidateToken, safeEqual } from "@/lib/adminAuth";
 import { requireAdmin } from "@/lib/adminSession";
 import {
   createProject,
@@ -114,10 +114,41 @@ function slugifyId(input: string): string {
     .slice(0, 48);
 }
 
-function revalidateSite() {
+/**
+ * Localhost and the live site share one database but have separate caches. After saving, ping
+ * every site listed in REVALIDATE_URLS (comma-separated origins, e.g. https://yoursite.com)
+ * so they drop their cached copy. Best-effort: a failure never blocks the save.
+ */
+async function notifyRemoteSites() {
+  const targets = (process.env.REVALIDATE_URLS ?? "")
+    .split(",")
+    .map((u) => u.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  if (targets.length === 0) return;
+  const token = await revalidateToken();
+  if (!token) return;
+
+  await Promise.all(
+    targets.map(async (origin) => {
+      try {
+        const res = await fetch(`${origin}/api/revalidate`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!res.ok) console.error(`[revalidate] ${origin} responded ${res.status}`);
+      } catch (error) {
+        console.error(`[revalidate] could not reach ${origin}:`, error);
+      }
+    }),
+  );
+}
+
+async function revalidateSite() {
   updateTag(PORTFOLIO_CACHE_TAG);
   revalidatePath("/", "layout");
   revalidatePath("/admin", "layout");
+  await notifyRemoteSites();
 }
 
 /* ---------- auth ---------- */
@@ -200,7 +231,7 @@ export async function saveProfile(_prev: ActionState, fd: FormData): Promise<Act
     }
 
     await updateBrand(brand);
-    revalidateSite();
+    await revalidateSite();
     return ok("Profile saved.");
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Could not save.");
@@ -238,7 +269,7 @@ export async function saveProject(_prev: ActionState, fd: FormData): Promise<Act
 
     const data = parseProjectFields(fd);
     await updateProject(id, data);
-    revalidateSite();
+    await revalidateSite();
     return ok(`${data.name} saved.`);
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Could not save.");
@@ -257,7 +288,7 @@ export async function createProjectAction(_prev: ActionState, fd: FormData): Pro
     if (existing) throw new Error(`A project with ID "${id}" already exists.`);
 
     await createProject({ id, ...data });
-    revalidateSite();
+    await revalidateSite();
     return ok(`${data.name} created.`);
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Could not create project.");
@@ -269,7 +300,7 @@ export async function deleteProjectAction(_prev: ActionState, fd: FormData): Pro
     await requireAdmin();
     const id = getRequired(fd, "id", "Project ID");
     await deleteProject(id);
-    revalidateSite();
+    await revalidateSite();
     return ok("Project deleted.");
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Could not delete project.");
@@ -281,7 +312,7 @@ export async function moveProjectAction(fd: FormData): Promise<void> {
   const id = getRequired(fd, "id", "Project ID");
   const direction = getText(fd, "direction") === "up" ? "up" : "down";
   await moveProject(id, direction);
-  revalidateSite();
+  await revalidateSite();
 }
 
 /* ---------- experience ---------- */
@@ -311,7 +342,7 @@ export async function saveExperience(_prev: ActionState, fd: FormData): Promise<
     }
 
     await replaceExperience(experience, jobYearsSpan);
-    revalidateSite();
+    await revalidateSite();
     return ok("Experience saved.");
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Could not save.");
