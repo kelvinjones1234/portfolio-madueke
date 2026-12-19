@@ -1312,6 +1312,23 @@ a {
   padding: 32px;
   cursor: pointer;
   box-shadow: inset 6px 0 14px -8px rgba(0, 0, 0, 0.35);
+  /* Flip the leaf past edge-on before toggling, so the cover's text/blobs can never
+     bleed through (mirrored) onto the opened left page. */
+  visibility: visible;
+  /* Closing: reappear once the leaf has swung back past edge-on (~0.25s). */
+  transition: visibility 0s linear 0.28s;
+}
+
+.book.is-open .book-cover {
+  visibility: hidden;
+  /* Opening: hide right as the leaf passes edge-on (~0.19s), before the
+     cover's back side can show mirrored text. */
+  transition: visibility 0s linear 0.16s;
+}
+
+.book-cover * {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .book-cover h2 {

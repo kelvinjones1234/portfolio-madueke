@@ -7,10 +7,17 @@ import { ActionForm } from "@/app/admin/ActionForm";
 import { saveProfile } from "@/app/admin/actions";
 import { Field, Section } from "@/app/admin/fields";
 import { readContent } from "@/lib/contentStore";
+import { listAssets } from "@/lib/assetStore";
+import { PortraitField } from "./PortraitField";
+
+const IMAGE_RE = /\.(png|jpe?g|gif|webp|svg)$/i;
 
 export default async function ProfilePage() {
   await connection();
-  const { brand: b } = await readContent();
+  const [{ brand: b }, assets] = await Promise.all([readContent(), listAssets()]);
+  const availableImages = assets
+    .filter((a) => IMAGE_RE.test(a.name))
+    .map((a) => ({ name: a.name, url: a.url }));
 
   return (
     <main className="admin-main">
@@ -36,6 +43,13 @@ export default async function ProfilePage() {
             <Field label="Role" name="role" defaultValue={b.role} />
             <Field label="Subtitle" name="subtitle" defaultValue={b.subtitle} hint="Optional" />
           </div>
+        </Section>
+
+        <Section
+          title="Portrait"
+          description="Image shown on the About book cover spread. Leave empty to use the built-in artwork."
+        >
+          <PortraitField initialUrl={b.portraitUrl ?? ""} availableImages={availableImages} />
         </Section>
 
         <Section title="Hero">

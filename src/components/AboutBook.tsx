@@ -37,7 +37,30 @@ const ABOUT_SLIDE_S = 0.65;
 const ABOUT_EASE = [0.22, 1, 0.36, 1] as const;
 const DASH_STEPS = 8;
 
-function PortraitArtwork({ shortName, monogram }: { shortName: string; monogram: string }) {
+function PortraitArtwork({
+  shortName,
+  portraitUrl,
+}: {
+  shortName: string;
+  portraitUrl?: string;
+}) {
+  if (portraitUrl) {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={portraitUrl}
+        alt={shortName}
+        draggable={false}
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+        }}
+      />
+    );
+  }
   return (
     <svg
       viewBox="0 0 500 700"
@@ -53,17 +76,6 @@ function PortraitArtwork({ shortName, monogram }: { shortName: string; monogram:
       <circle cx="410" cy="610" r="72" fill="#414149" />
       <circle cx="70" cy="395" r="46" fill="#222329" />
       <circle cx="330" cy="75" r="40" fill="#C95E3E" />
-      <text
-        x="36"
-        y="660"
-        fontFamily="var(--font-geist-sans), 'Geist Sans', sans-serif"
-        fontWeight="600"
-        fontSize="120"
-        letterSpacing="-6"
-        fill="#191A1F"
-      >
-        {monogram}
-      </text>
     </svg>
   );
 }
@@ -557,18 +569,20 @@ export function AboutBook({
                 </motion.div>
 
                 <div className="book-face book-left" aria-hidden="true">
-                  <PortraitArtwork shortName={BRAND.shortName} monogram={BRAND.monogram} />
-                  <div className="book-caption mono">
-                    <span>{BRAND.shortName}</span>
-                    <span>{BRAND.location}</span>
-                  </div>
+                  <PortraitArtwork
+                    shortName={BRAND.shortName}
+                    portraitUrl={BRAND.portraitUrl}
+                  />
                 </div>
               </motion.div>
 
               <div className="book-right">
                 <div ref={bookScrollRef} className="book-scroll">
                   <div className="book-hero" aria-hidden="true">
-                    <PortraitArtwork shortName={BRAND.shortName} monogram={BRAND.monogram} />
+                    <PortraitArtwork
+                      shortName={BRAND.shortName}
+                      portraitUrl={BRAND.portraitUrl}
+                    />
                   </div>
 
                   <div className="book-content">

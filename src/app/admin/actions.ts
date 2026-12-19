@@ -62,6 +62,14 @@ function getHex(fd: FormData, key: string, label: string): string {
   return v;
 }
 
+function getOptionalImageUrl(fd: FormData, key: string, label: string): string {
+  const v = getText(fd, key);
+  if (v && !/^(https?:\/\/|\/)/.test(v)) {
+    throw new Error(`${label} image URL must start with / or https://.`);
+  }
+  return v;
+}
+
 /** One "Label | https://url" per line. */
 function getLinks(fd: FormData, key: string, label: string): { label: string; href: string }[] {
   return getText(fd, key)
@@ -158,6 +166,7 @@ export async function saveProfile(_prev: ActionState, fd: FormData): Promise<Act
       name: getRequired(fd, "name", "Name"),
       shortName: getRequired(fd, "shortName", "Short name"),
       monogram: getRequired(fd, "monogram", "Monogram"),
+      portraitUrl: getOptionalImageUrl(fd, "portraitUrl", "Portrait"),
       pronunciation: getText(fd, "pronunciation"),
       role: getRequired(fd, "role", "Role"),
       subtitle: getText(fd, "subtitle"),

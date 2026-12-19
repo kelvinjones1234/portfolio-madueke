@@ -14,6 +14,8 @@ export interface SiteBrand {
   name: string;
   shortName: string;
   monogram: string;
+  /** Admin-uploaded About portrait (e.g. /uploads/...). Empty/absent = built-in artwork. */
+  portraitUrl?: string;
   pronunciation: string;
   role: string;
   subtitle: string;
