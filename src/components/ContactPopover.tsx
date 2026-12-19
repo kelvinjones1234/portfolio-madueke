@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePortfolioContent } from "@/components/PortfolioContentContext";
 import { portfolioDownloadHref, whatsappHref } from "@/lib/contactLinks";
@@ -17,7 +17,9 @@ export function ContactPopover({ isOpen, onClose }: ContactPopoverProps) {
   const [status, setStatus] = useState<Pick<HelsinkiParts, "isOpen" | "statusDetail"> | null>(
     null
   );
+  const [transformOrigin, setTransformOrigin] = useState("100% 0%");
 
+  const dialogRef = useRef<HTMLElement | null>(null);
   const hourHandRef = useRef<SVGGElement | null>(null);
   const minuteHandRef = useRef<SVGGElement | null>(null);
   const secondHandRef = useRef<SVGGElement | null>(null);
@@ -25,6 +27,40 @@ export function ContactPopover({ isOpen, onClose }: ContactPopoverProps) {
   const whatsapp = whatsappHref(BRAND.whatsappNumber);
   const portfolioHref = portfolioDownloadHref(BRAND.portfolioUrl);
   const customStatus = BRAND.contactStatusMessage?.trim();
+
+  // Grow out of / collapse back into the Contact button in the top navigation.
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const button = document.querySelector<HTMLElement>(".contact-pill");
+    const dialog = dialogRef.current;
+    if (!button || !dialog) return;
+    const width = dialog.offsetWidth;
+    const height = dialog.offsetHeight;
+    if (width === 0 || height === 0) return;
+
+    // Use the untransformed layout box: Framer may already be applying the initial
+    // scale, and getBoundingClientRect() would report the shrunken rect.
+    const cs = window.getComputedStyle(dialog);
+    const parsedTop = Number.parseFloat(cs.top);
+    const parsedLeft = Number.parseFloat(cs.left);
+    const top = cs.top === "auto" || Number.isNaN(parsedTop)
+      ? window.innerHeight - Number.parseFloat(cs.bottom) - height
+      : parsedTop;
+    const left = cs.left === "auto" || Number.isNaN(parsedLeft)
+      ? window.innerWidth - Number.parseFloat(cs.right) - width
+      : parsedLeft;
+
+    const buttonRect = button.getBoundingClientRect();
+    const x = Math.min(
+      Math.max(buttonRect.left + buttonRect.width / 2 - left, 0),
+      width,
+    );
+    const y = Math.min(
+      Math.max(buttonRect.top + buttonRect.height / 2 - top, 0),
+      height,
+    );
+    setTransformOrigin(`${x.toFixed(1)}px ${y.toFixed(1)}px`);
+  }, [isOpen]);
 
   // Sync studio status & run smooth requestAnimationFrame clock ONLY while open
   useEffect(() => {
@@ -90,52 +126,46 @@ export function ContactPopover({ isOpen, onClose }: ContactPopoverProps) {
           />
 
           <motion.aside
+            ref={dialogRef}
             key="contact-popover"
             id="contactPopover"
-            layout
             className="contact-popover is-open"
             role="dialog"
             aria-modal="true"
             aria-label={`Contact ${BRAND.shortName}`}
-            initial={{ opacity: 0, y: -14, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.95 }}
+            style={{ transformOrigin }}
+            initial={{ opacity: 0, scale: 0.06 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{
+              opacity: 0,
+              scale: 0.06,
+              transition: { duration: 0.32, ease: [0.4, 0, 1, 1] },
+            }}
             transition={{
-              opacity: { duration: 0.2 },
-              y: { type: "spring", stiffness: 360, damping: 28, mass: 0.8 },
-              scale: { type: "spring", stiffness: 360, damping: 28, mass: 0.8 },
-              layout: { type: "spring", stiffness: 340, damping: 32 },
+              opacity: { duration: 0.22 },
+              scale: { type: "spring", stiffness: 150, damping: 21, mass: 0.95 },
             }}
           >
             <motion.div layout="position" className="popover-status-row">
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 {customStatus ? (
-                  <span className="status-open-pill">
-                    <span className="status-dot" />
-                    <span>{customStatus}</span>
-                  </span>
+                  <span className="popover-custom-status">{customStatus}</span>
                 ) : status ? (
-                  status.isOpen ? (
-                    <>
-                      <span className="status-open-pill">
-                        <span className="status-dot" />
-                        <span>Open</span>
-                      </span>
-                      <span className="popover-status-detail">
-                        {status.statusDetail}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="status-open-pill">
-                        <span className="status-dot" />
-                        <span style={{ color: "var(--color-terracotta)" }}>Closed</span>
-                      </span>
-                      <span className="popover-status-detail">
-                        {status.statusDetail}
-                      </span>
-                    </>
-                  )
+                  <>
+                    <span
+                      className="popover-custom-status"
+                      style={
+                        status.isOpen
+                          ? undefined
+                          : { color: "var(--color-terracotta)" }
+                      }
+                    >
+                      {status.isOpen ? "Open" : "Closed"}
+                    </span>
+                    <span className="popover-status-detail">
+                      {status.statusDetail}
+                    </span>
+                  </>
                 ) : (
                   <span className="popover-status-detail">
                     {BRAND.location}

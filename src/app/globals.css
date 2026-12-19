@@ -313,22 +313,22 @@ a {
   padding: 8px 16px;
   border-radius: var(--radius-pill);
   background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  font-size: 16px;
+  border: none;
+  font-size: 20px;
   font-weight: var(--font-semibold);
   color: var(--color-text-primary);
-  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+  transition: background-color var(--transition-fast);
 }
 
 .contact-pill:hover {
   background-color: #393A43;
-  border-color: var(--color-terracotta);
 }
 
 .contact-pill svg {
   width: 12px;
   height: 12px;
   color: var(--color-terracotta);
+  stroke-width: 2.4;
 }
 
 /* Hero Stage (animates hero mural + sub-hero from middle to top on load) */
@@ -1799,7 +1799,6 @@ a {
   flex-direction: column;
   gap: 16px;
   box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.75);
-  transform-origin: top right;
   overflow: hidden;
   will-change: transform, opacity;
 }
@@ -1815,6 +1814,15 @@ a {
 .popover-status-detail {
   color: var(--color-text-secondary);
   font-size: 13px;
+}
+
+.popover-custom-status {
+  font-family: var(--font-primary);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  color: var(--color-text-primary);
 }
 
 .popover-availability {
@@ -2003,6 +2011,9 @@ a {
   .popover-rate,
   .popover-copy-badge {
     font-size: 14px;
+  }
+  .popover-custom-status {
+    font-size: 19px;
   }
   .popover-availability {
     font-size: 19px;
