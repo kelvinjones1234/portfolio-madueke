@@ -173,17 +173,14 @@ export function ContactPopover({ isOpen, onClose }: ContactPopoverProps) {
                 )}
               </div>
 
-              <motion.button
+              <button
                 type="button"
                 onClick={onClose}
                 className="popover-close-x"
                 aria-label="Close contact card"
-                whileHover={{ scale: 1.08, rotate: 90 }}
-                whileTap={{ scale: 0.9 }}
-                transition={{ type: "spring", stiffness: 420, damping: 24 }}
               >
                 ×
-              </motion.button>
+              </button>
             </motion.div>
 
             <motion.div
