@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Prisma } from "../../generated/prisma/client";
 import type {
+  EducationEntry,
   ExperienceEntry,
   PortfolioProject,
   ProjectId,
@@ -25,6 +26,10 @@ export interface SiteBrand {
   timezoneLabel: string;
   studioHours: { openHour: number; closeHour: number };
   email: string;
+  /** WhatsApp number in international format (digits only); empty/absent hides the CTA. */
+  whatsappNumber?: string;
+  /** Admin-uploaded portfolio PDF. Empty/absent hides the download button. */
+  portfolioUrl?: string;
   socialUrl: string;
   socialLabel: string;
   heroHeadlineLine1: string;
@@ -32,6 +37,8 @@ export interface SiteBrand {
   shortBio: string;
   availabilityTitle: string;
   availabilitySubtitle: string;
+  /** Optional override for the live Open/Closed status in the contact card. */
+  contactStatusMessage?: string;
   rateLine1: string;
   rateLine2: string;
   engagementTerms: string;
@@ -42,6 +49,7 @@ export interface SiteContent {
   brand: SiteBrand;
   projects: PortfolioProject[];
   experience: ExperienceEntry[];
+  education: EducationEntry[];
   jobYearsSpan: number[];
 }
 
@@ -62,10 +70,11 @@ function normalizeSlides(raw: unknown): ProjectSlide[] {
 }
 
 export async function readContent(): Promise<SiteContent> {
-  const [settings, projectRows, experienceRows] = await Promise.all([
+  const [settings, projectRows, experienceRows, educationRows] = await Promise.all([
     prisma.siteSettings.findUnique({ where: { id: SETTINGS_ID } }),
     prisma.project.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.experienceEntry.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.educationEntry.findMany({ orderBy: { sortOrder: "asc" } }),
   ]);
 
   if (!settings) {
@@ -95,10 +104,17 @@ export async function readContent(): Promise<SiteContent> {
     projectId: (e.projectId as ProjectId | null) ?? null,
   }));
 
+  const education: EducationEntry[] = educationRows.map((e) => ({
+    school: e.school,
+    year: e.year,
+    certificate: e.certificate,
+  }));
+
   return {
     brand: settings.brand as unknown as SiteBrand,
     projects,
     experience,
+    education,
     jobYearsSpan: experienceRows.map((e) => e.span),
   };
 }
@@ -141,6 +157,15 @@ export async function writeContent(content: SiteContent): Promise<void> {
         role: e.role,
         projectId: e.projectId,
         span: content.jobYearsSpan[i] ?? 1,
+      })),
+    }),
+    prisma.educationEntry.deleteMany(),
+    prisma.educationEntry.createMany({
+      data: (content.education ?? []).map((e, i) => ({
+        sortOrder: i,
+        school: e.school,
+        year: e.year,
+        certificate: e.certificate,
       })),
     }),
   ]);
@@ -251,6 +276,20 @@ export async function replaceExperience(
         role: e.role,
         projectId: e.projectId,
         span: jobYearsSpan[i] ?? 1,
+      })),
+    }),
+  ]);
+}
+
+export async function replaceEducation(education: EducationEntry[]): Promise<void> {
+  await prisma.$transaction([
+    prisma.educationEntry.deleteMany(),
+    prisma.educationEntry.createMany({
+      data: education.map((e, i) => ({
+        sortOrder: i,
+        school: e.school,
+        year: e.year,
+        certificate: e.certificate,
       })),
     }),
   ]);

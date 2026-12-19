@@ -42,10 +42,20 @@ export interface ExperienceEntry {
   projectId: ProjectId | null;
 }
 
+export interface EducationEntry {
+  school: string;
+  year: string;
+  certificate: string;
+}
+
 export const BRAND = content.brand;
 
 export const PROJECTS = content.projects as PortfolioProject[];
 
 export const EXPERIENCE = content.experience as ExperienceEntry[];
+
+const contentWithEducation = content as typeof content & { education?: EducationEntry[] };
+
+export const EDUCATION = (contentWithEducation.education ?? []) as EducationEntry[];
 
 export const JOB_YEARS_SPAN: number[] = content.jobYearsSpan;

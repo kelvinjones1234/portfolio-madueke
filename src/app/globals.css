@@ -1661,6 +1661,45 @@ a {
   opacity: 1;
 }
 
+/* Education — sits below the work-experience timeline in the same editorial style */
+.book-section.education {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.book-section.education .timeline-label {
+  margin-bottom: 0;
+}
+
+.education-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.education-item {
+  padding-top: 18px;
+  border-top: 1px solid var(--color-border);
+}
+
+.education-item h2 {
+  font-size: clamp(30px, 4.4vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1;
+  color: var(--color-text-primary);
+}
+
+.education-item h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin-top: 6px;
+  letter-spacing: -0.015em;
+}
+
 @media (max-width: 768px) {
   .terracotta-close-btn {
     left: var(--gutter);
@@ -1830,26 +1869,26 @@ a {
 }
 
 .pill-primary {
-  background-color: var(--color-background);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
+  background-color: var(--color-terracotta);
+  border: 1px solid transparent;
+  color: var(--color-surface-dark);
   justify-content: space-between;
 }
 
 .pill-primary:hover {
-  background-color: var(--color-surface-dark);
-  border-color: var(--color-terracotta);
+  background-color: #ec8a6c;
+  border-color: transparent;
 }
 
 .pill-secondary {
-  background-color: transparent;
-  border: 1px solid var(--color-border);
+  background-color: #25262d;
+  border: 1px solid transparent;
   color: var(--color-text-primary);
 }
 
 .pill-secondary:hover {
-  background-color: var(--color-background);
-  border-color: var(--color-text-tertiary);
+  background-color: #2c2d35;
+  border-color: transparent;
 }
 
 .slot-chip {

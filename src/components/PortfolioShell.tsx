@@ -6,7 +6,7 @@ import { MotionConfig } from "framer-motion";
 import type { ProjectId } from "@/data/portfolio";
 import type { SiteContent } from "@/lib/contentStore";
 import { AboutBook } from "@/components/AboutBook";
-import { ContactPopover, type ContactView } from "@/components/ContactPopover";
+import { ContactPopover } from "@/components/ContactPopover";
 import { FolderCabinet, type FolderCabinetHandle } from "@/components/FolderCabinet";
 import { HeroBackdrop } from "@/components/HeroBackdrop";
 import { PortfolioContentProvider, usePortfolioContent } from "@/components/PortfolioContentContext";
@@ -53,7 +53,6 @@ function PortfolioShellInner() {
   const [aboutSession, setAboutSession] = useState(0);
   const [bookOpen, setBookOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
-  const [contactView, setContactView] = useState<ContactView>("main");
   const [heroPhase, setHeroPhase] = useState<"init" | "middle" | "settled">("init");
   const [introStarted, setIntroStarted] = useState(false);
   const [booted, setBooted] = useState(false);
@@ -137,8 +136,7 @@ function PortfolioShellInner() {
     [openProject, projects]
   );
 
-  const openContact = useCallback((view: ContactView = "main") => {
-    setContactView(view);
+  const openContact = useCallback(() => {
     setContactOpen(true);
   }, []);
 
@@ -182,10 +180,6 @@ function PortfolioShellInner() {
   const handleOpenBook = useCallback(() => {
     setBookOpen(true);
   }, []);
-
-  const handleBookIntro = useCallback(() => {
-    openContact("slots");
-  }, [openContact]);
 
   const resetHome = useCallback(() => {
     lockHoverBriefly();
@@ -414,7 +408,7 @@ function PortfolioShellInner() {
         peekingVisible={effectivePeekingVisible}
         reduceMotion={reduceMotion}
         onHomeReset={resetHome}
-        onOpenContact={() => (contactOpen ? closeContact() : openContact("main"))}
+        onOpenContact={() => (contactOpen ? closeContact() : openContact())}
         onOpenAbout={openAbout}
         onOpenSelectedWork={() => openProject(0)}
         onHeroBottomChange={setHeroBottomPx}
@@ -452,16 +446,10 @@ function PortfolioShellInner() {
         onOpenBook={handleOpenBook}
         onExited={handleAboutExited}
         onClose={closeAbout}
-        onBookIntro={handleBookIntro}
         onOpenProjectById={openProjectById}
       />
 
-      <ContactPopover
-        isOpen={contactOpen}
-        view={contactView}
-        onViewChange={setContactView}
-        onClose={closeContact}
-      />
+      <ContactPopover isOpen={contactOpen} onClose={closeContact} />
     </MotionConfig>
   );
 }

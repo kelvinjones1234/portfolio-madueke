@@ -46,3 +46,12 @@ model ExperienceEntry {
   span      Int      @default(1)
   updatedAt DateTime @default(now()) @updatedAt
 }
+
+model EducationEntry {
+  id          Int      @id @default(autoincrement())
+  sortOrder   Int
+  school      String
+  year        String
+  certificate String
+  updatedAt   DateTime @default(now()) @updatedAt
+}

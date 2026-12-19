@@ -10,6 +10,7 @@ import {
   deleteProject,
   moveProject,
   readContent,
+  replaceEducation,
   replaceExperience,
   updateBrand,
   updateProject,
@@ -17,8 +18,14 @@ import {
 } from "@/lib/contentStore";
 import { PORTFOLIO_CACHE_TAG } from "@/lib/portfolioData";
 import { deleteAsset as removeAsset, saveAsset } from "@/lib/assetStore";
+import { normalizeWhatsAppNumber } from "@/lib/contactLinks";
 import { prisma } from "@/lib/db";
-import type { ExperienceEntry, PortfolioProject, ProjectSlide } from "@/data/portfolio";
+import type {
+  EducationEntry,
+  ExperienceEntry,
+  PortfolioProject,
+  ProjectSlide,
+} from "@/data/portfolio";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -66,6 +73,14 @@ function getOptionalImageUrl(fd: FormData, key: string, label: string): string {
   const v = getText(fd, key);
   if (v && !/^(https?:\/\/|\/)/.test(v)) {
     throw new Error(`${label} image URL must start with / or https://.`);
+  }
+  return v;
+}
+
+function getOptionalAssetUrl(fd: FormData, key: string, label: string): string {
+  const v = getText(fd, key);
+  if (v && !/^(https?:\/\/|\/)/.test(v)) {
+    throw new Error(`${label} URL must start with / or https://.`);
   }
   return v;
 }
@@ -191,12 +206,20 @@ export async function saveProfile(_prev: ActionState, fd: FormData): Promise<Act
       throw new Error(`"${timezone}" is not a valid IANA timezone (e.g. Africa/Lagos, Europe/Helsinki).`);
     }
 
+    const whatsappNumber = normalizeWhatsAppNumber(getText(fd, "whatsappNumber"));
+    if (whatsappNumber && (whatsappNumber.length < 7 || whatsappNumber.length > 15)) {
+      throw new Error(
+        "WhatsApp number must include the country code and contain 7–15 digits (e.g. 2348012345678).",
+      );
+    }
+
     const brand: SiteBrand = {
       ...b,
       name: getRequired(fd, "name", "Name"),
       shortName: getRequired(fd, "shortName", "Short name"),
       monogram: getRequired(fd, "monogram", "Monogram"),
       portraitUrl: getOptionalImageUrl(fd, "portraitUrl", "Portrait"),
+      portfolioUrl: getOptionalAssetUrl(fd, "portfolioUrl", "Portfolio"),
       pronunciation: getText(fd, "pronunciation"),
       role: getRequired(fd, "role", "Role"),
       subtitle: getText(fd, "subtitle"),
@@ -209,6 +232,7 @@ export async function saveProfile(_prev: ActionState, fd: FormData): Promise<Act
         closeHour: getInt(fd, "closeHour", "Closing hour", 0, 24),
       },
       email: getRequired(fd, "email", "Email"),
+      whatsappNumber,
       socialUrl: getUrl(fd, "socialUrl", "Social URL"),
       socialLabel: getRequired(fd, "socialLabel", "Social label"),
       heroHeadlineLine1: getRequired(fd, "heroHeadlineLine1", "Headline line 1"),
@@ -216,6 +240,7 @@ export async function saveProfile(_prev: ActionState, fd: FormData): Promise<Act
       shortBio: getRequired(fd, "shortBio", "Short bio"),
       availabilityTitle: getRequired(fd, "availabilityTitle", "Availability title"),
       availabilitySubtitle: getText(fd, "availabilitySubtitle"),
+      contactStatusMessage: getText(fd, "contactStatusMessage"),
       rateLine1: getText(fd, "rateLine1"),
       rateLine2: getText(fd, "rateLine2"),
       engagementTerms: getText(fd, "engagementTerms"),
@@ -348,9 +373,34 @@ export async function saveExperience(_prev: ActionState, fd: FormData): Promise<
   }
 }
 
+/* ---------- education ---------- */
+
+export async function saveEducation(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    await requireAdmin();
+    const count = getInt(fd, "rowCount", "Row count", 0, 100);
+    const education: EducationEntry[] = [];
+
+    for (let i = 0; i < count; i++) {
+      education.push({
+        school: getRequired(fd, `school_${i}`, `Row ${i + 1} school`),
+        year: getRequired(fd, `year_${i}`, `Row ${i + 1} year`),
+        certificate: getRequired(fd, `certificate_${i}`, `Row ${i + 1} certificate`),
+      });
+    }
+
+    await replaceEducation(education);
+    await revalidateSite();
+    return ok("Education saved.");
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Could not save.");
+  }
+}
+
 /* ---------- assets ---------- */
 
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|svg)$/i;
+const PDF_EXT_RE = /\.pdf$/i;
 
 export async function uploadAsset(_prev: ActionState, fd: FormData): Promise<ActionState> {
   try {
@@ -375,6 +425,24 @@ export async function uploadProjectImageAction(
     if (!(file instanceof File) || file.size === 0) throw new Error("Choose an image first.");
     if (!IMAGE_EXT_RE.test(file.name)) {
       throw new Error("Only PNG, JPG, GIF, WebP, or SVG images are allowed.");
+    }
+    const asset = await saveAsset(file);
+    revalidatePath("/admin/assets");
+    return { ok: true, url: asset.url, name: asset.name };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Upload failed." };
+  }
+}
+
+export async function uploadPortfolioPdfAction(
+  fd: FormData,
+): Promise<{ ok: true; url: string; name: string } | { ok: false; message: string }> {
+  try {
+    await requireAdmin();
+    const file = fd.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new Error("Choose a PDF first.");
+    if (!PDF_EXT_RE.test(file.name) && file.type !== "application/pdf") {
+      throw new Error("The portfolio must be a PDF file.");
     }
     const asset = await saveAsset(file);
     revalidatePath("/admin/assets");

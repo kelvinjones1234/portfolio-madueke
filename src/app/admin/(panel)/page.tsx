@@ -9,14 +9,19 @@ import { Field, Section } from "@/app/admin/fields";
 import { readContent } from "@/lib/contentStore";
 import { listAssets } from "@/lib/assetStore";
 import { PortraitField } from "./PortraitField";
+import { PortfolioPdfField } from "./PortfolioPdfField";
 
 const IMAGE_RE = /\.(png|jpe?g|gif|webp|svg)$/i;
+const PDF_RE = /\.pdf$/i;
 
 export default async function ProfilePage() {
   await connection();
   const [{ brand: b }, assets] = await Promise.all([readContent(), listAssets()]);
   const availableImages = assets
     .filter((a) => IMAGE_RE.test(a.name))
+    .map((a) => ({ name: a.name, url: a.url }));
+  const availablePdfs = assets
+    .filter((a) => PDF_RE.test(a.name))
     .map((a) => ({ name: a.name, url: a.url }));
 
   return (
@@ -50,6 +55,13 @@ export default async function ProfilePage() {
           description="Image shown on the About book cover spread. Leave empty to use the built-in artwork."
         >
           <PortraitField initialUrl={b.portraitUrl ?? ""} availableImages={availableImages} />
+        </Section>
+
+        <Section
+          title="Portfolio PDF"
+          description="Uploaded PDF offered as a Download portfolio button in the contact modal."
+        >
+          <PortfolioPdfField initialUrl={b.portfolioUrl ?? ""} availablePdfs={availablePdfs} />
         </Section>
 
         <Section title="Hero">
@@ -92,6 +104,13 @@ export default async function ProfilePage() {
               defaultValue={b.availabilitySubtitle}
               hint="Optional"
             />
+            <Field
+              label="Contact card status"
+              name="contactStatusMessage"
+              defaultValue={b.contactStatusMessage ?? ""}
+              placeholder="Available round the clock"
+              hint="Optional. Replaces the live Open/Closed status in the contact card. Leave empty to use studio hours."
+            />
             <Field label="Rate line 1" name="rateLine1" defaultValue={b.rateLine1} hint="Optional" />
             <Field label="Rate line 2" name="rateLine2" defaultValue={b.rateLine2} hint="Optional" />
           </div>
@@ -102,10 +121,17 @@ export default async function ProfilePage() {
             hint="Optional (shown below bio links)"
           />
           <div className="admin-grid-2">
+            <Field
+              label="WhatsApp number"
+              name="whatsappNumber"
+              defaultValue={b.whatsappNumber ?? ""}
+              placeholder="2348012345678"
+              hint="Include country code, e.g. +234 801 234 5678. Powers Chat on WhatsApp."
+            />
             <Field label="Email" name="email" type="email" defaultValue={b.email} />
             <Field label="Social label" name="socialLabel" defaultValue={b.socialLabel} />
+            <Field label="Social URL" name="socialUrl" defaultValue={b.socialUrl} />
           </div>
-          <Field label="Social URL" name="socialUrl" defaultValue={b.socialUrl} />
         </Section>
 
         <Section title="Location & hours">

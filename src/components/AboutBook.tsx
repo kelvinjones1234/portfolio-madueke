@@ -10,6 +10,7 @@ import {
 } from "framer-motion";
 import type { ProjectId } from "@/data/portfolio";
 import { usePortfolioContent } from "@/components/PortfolioContentContext";
+import { whatsappHref } from "@/lib/contactLinks";
 import { copyToClipboard } from "@/lib/helsinkiTime";
 import {
   DESKTOP_TAB_HEIGHT,
@@ -34,7 +35,6 @@ interface AboutBookProps {
   /** Fired once the close slide has tucked cleanly back under the stack. */
   onExited?: () => void;
   onClose: () => void;
-  onBookIntro: () => void;
   onOpenProjectById: (projectId: ProjectId) => void;
 }
 
@@ -108,14 +108,15 @@ export function AboutBook({
   onOpenBook,
   onExited,
   onClose,
-  onBookIntro,
   onOpenProjectById,
 }: AboutBookProps) {
   const {
     brand: BRAND,
     experience: EXPERIENCE,
+    education: EDUCATION,
     jobYearsSpan: JOB_YEARS_SPAN,
   } = usePortfolioContent();
+  const whatsapp = whatsappHref(BRAND.whatsappNumber);
   const [copiedEmail, setCopiedEmail] = useState(false);
   // Stays true through the entire exit slide; cleared only after tucking back under the stack.
   const [shown, setShown] = useState(isOpen);
@@ -833,21 +834,24 @@ export function AboutBook({
                       ))}
 
                       <div className="bio-links">
-                        <motion.button
-                          type="button"
-                          onClick={onBookIntro}
-                          className="link primary"
-                          whileHover={{ y: -1 }}
-                          whileTap={{ scale: 0.97 }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 420,
-                            damping: 26,
-                          }}
-                        >
-                          <h3>Book an intro call</h3>
-                          <span aria-hidden="true">→</span>
-                        </motion.button>
+                        {whatsapp && (
+                          <motion.a
+                            href={whatsapp}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="link primary"
+                            whileHover={{ y: -1 }}
+                            whileTap={{ scale: 0.97 }}
+                            transition={{
+                              type: "spring",
+                              stiffness: 420,
+                              damping: 26,
+                            }}
+                          >
+                            <h3>Chat on WhatsApp</h3>
+                            <span aria-hidden="true">↗</span>
+                          </motion.a>
+                        )}
                         <motion.button
                           type="button"
                           onClick={handleCopyEmail}
@@ -946,6 +950,25 @@ export function AboutBook({
                         </ol>
                       </div>
                     </div>
+
+                    {EDUCATION.length > 0 && (
+                      <div className="book-section education" aria-label="Education">
+                        <h2 className="timeline-label">Education</h2>
+                        <ol className="education-list">
+                          {EDUCATION.map((item, n) => (
+                            <li
+                              key={`${item.school}-${item.year}-${n}`}
+                              className="education-item"
+                            >
+                              <h2>{item.school}</h2>
+                              <h3>
+                                {item.certificate} · {item.year}
+                              </h3>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

@@ -3,6 +3,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import {
   BRAND,
+  EDUCATION,
   EXPERIENCE,
   JOB_YEARS_SPAN,
   PROJECTS,
@@ -13,6 +14,7 @@ const defaultContent: SiteContent = {
   brand: BRAND,
   projects: PROJECTS,
   experience: EXPERIENCE,
+  education: EDUCATION,
   jobYearsSpan: JOB_YEARS_SPAN,
 };
 
