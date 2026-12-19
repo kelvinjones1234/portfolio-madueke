@@ -45,6 +45,7 @@ function PortfolioShellInner() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [aboutTransit, setAboutTransit] = useState(false);
   const aboutTransitTimerRef = useRef<number>(0);
+  const aboutCloseTimerRef = useRef<number>(0);
   const [aboutSession, setAboutSession] = useState(0);
   const [bookOpen, setBookOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
@@ -149,6 +150,7 @@ function PortfolioShellInner() {
   const openAbout = useCallback(() => {
     cancelBookReset();
     setContactOpen(false);
+    window.clearTimeout(aboutCloseTimerRef.current);
     if (!aboutOpen) {
       markAboutTransit();
       setBookOpen(false);
@@ -158,10 +160,21 @@ function PortfolioShellInner() {
   }, [aboutOpen, cancelBookReset, markAboutTransit]);
 
   const closeAbout = useCallback(() => {
-    markAboutTransit();
-    setAboutOpen(false);
-    scheduleBookReset();
-  }, [scheduleBookReset, markAboutTransit]);
+    cancelBookReset();
+    const finish = () => {
+      markAboutTransit();
+      setAboutOpen(false);
+      scheduleBookReset();
+    };
+    if (bookOpen && !reduceMotion) {
+      // Close the book first, then slide the card down.
+      setBookOpen(false);
+      window.clearTimeout(aboutCloseTimerRef.current);
+      aboutCloseTimerRef.current = window.setTimeout(finish, 600);
+    } else {
+      finish();
+    }
+  }, [bookOpen, reduceMotion, cancelBookReset, scheduleBookReset, markAboutTransit]);
 
   const handleOpenBook = useCallback(() => {
     setBookOpen(true);

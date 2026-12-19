@@ -1147,10 +1147,18 @@ a {
   position: fixed;
   inset: 0;
   height: 100dvh;
-  z-index: 100;
+  /* Desktop: always below the cabinet (z 20) so docked card tabs stay visible. */
+  z-index: 15;
   background-color: var(--color-background);
   overflow: hidden;
+  visibility: hidden;
+  transition: visibility 0s linear 0.65s;
   will-change: opacity, transform;
+}
+
+.about-overlay.is-open {
+  visibility: visible;
+  transition: visibility 0s;
 }
 
 .about-slide {
@@ -1164,7 +1172,13 @@ a {
     z-index: 15;
     background-color: transparent;
     overflow: visible;
+    visibility: visible;
+    transition: none;
     will-change: auto;
+  }
+  .about-overlay.is-open {
+    z-index: 15;
+    transition: none;
   }
   .about-slide {
     height: 100dvh;

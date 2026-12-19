@@ -2537,14 +2537,17 @@ function FolderSheet({
       : project.bd;
 
   // Compute physical target position + neighbor-parting ripple in closed stack
-  const isHiddenInHome = m ? m.tf.isHiddenInHome : false;
+  const isHiddenInHome = m ? m.tf.isHiddenInHome && !(m.desktop && aboutOpen) : false;
   const mobileAbout = Boolean(m && !m.desktop && aboutOpen);
+  const desktopAbout = Boolean(m && m.desktop && aboutOpen);
   const targetY = m
-    ? introStarted && !mobileAbout
-      ? m.tf.y
-      : viewportHeight + 80
+    ? desktopAbout
+      ? viewportHeight - DESKTOP_TAB_HEIGHT
+      : introStarted && !mobileAbout
+        ? m.tf.y
+        : viewportHeight + 80
     : 1200;
-  const targetTilt = m ? (mobileAbout ? 0 : m.tf.tilt) : -15;
+  const targetTilt = m ? (mobileAbout || desktopAbout ? 0 : m.tf.tilt) : -15;
 
   let delay = 0;
   if (m && !reduceMotion && !isResizing && introStarted) {
@@ -2559,7 +2562,7 @@ function FolderSheet({
   const sheetTransition =
     !m || !introStarted || isResizing || reduceMotion
       ? { duration: 0 }
-      : m.desktop === false && (aboutOpen || aboutTransit)
+      : (aboutOpen || aboutTransit)
         ? {
             duration: aboutOpen ? 0.6 : 0.65,
             ease: [0.22, 1, 0.36, 1] as const,

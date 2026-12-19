@@ -285,16 +285,15 @@ export function AboutBook({
       }
       initial={false}
       animate={{
-        opacity: isOpen || isMobileSlide ? 1 : 0,
-        y: isOpen || isMobileSlide ? 0 : 42,
+        opacity: 1,
+        y: isOpen || isMobileSlide ? 0 : stackTopPx !== null ? stackTopPx + 56 : "100%",
       }}
       transition={
         reduceMotion || isMobileSlide
           ? { duration: 0 }
-          : {
-              opacity: { duration: 0.28, ease: "easeOut" },
-              y: { type: "spring", stiffness: 250, damping: 28, mass: 0.9 },
-            }
+          : isOpen
+            ? { y: { duration: 0.7, ease: [0.22, 1, 0.36, 1] } }
+            : { y: { duration: 0.6, ease: [0.45, 0, 0.55, 1] } }
       }
     >
       <div
@@ -364,9 +363,11 @@ export function AboutBook({
               x: isDesktopBook ? (bookOpen ? "0%" : "-25%") : "0%",
             }}
             transition={
-              reduceMotion || !bookOpen
+              reduceMotion || (!bookOpen && !isOpen)
                 ? { duration: 0 }
-                : { type: "spring", stiffness: 120, damping: 24, mass: 1.05 }
+                : !bookOpen
+                  ? { duration: 0.5, ease: [0.45, 0, 0.55, 1] }
+                  : { type: "spring", stiffness: 120, damping: 24, mass: 1.05 }
             }
           >
             <motion.div
@@ -380,9 +381,11 @@ export function AboutBook({
                 rotateY: bookOpen ? -180 : 0,
               }}
               transition={
-                reduceMotion || !bookOpen
+                reduceMotion || (!bookOpen && !isOpen)
                   ? { duration: 0 }
-                  : { type: "spring", stiffness: 86, damping: 18, mass: 1.15 }
+                  : !bookOpen
+                    ? { duration: 0.55, ease: [0.45, 0, 0.55, 1] }
+                    : { type: "spring", stiffness: 86, damping: 18, mass: 1.15 }
               }
             >
               <motion.div
