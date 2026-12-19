@@ -1242,6 +1242,13 @@ a {
   outline: none;
 }
 
+@media (min-width: 769px) {
+  .book {
+    bottom: var(--tab-h);
+    padding: 16px 24px 24px;
+  }
+}
+
 .book-stage {
   position: relative;
   width: min(1080px, 100%);
