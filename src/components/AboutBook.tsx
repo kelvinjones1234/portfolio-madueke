@@ -160,6 +160,9 @@ export function AboutBook({
   const tlYearRefs = useRef<(HTMLLIElement | null)[]>([]);
   const tlDashRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const tlJobRefs = useRef<(HTMLLIElement | null)[]>([]);
+  // Vertical step of the rolling wheel, derived from the tallest row so wrapped
+  // company names never sit on top of their neighbours.
+  const tlJobSpacingRef = useRef(44);
 
   const rawTimelineP = useMotionValue(0);
   const smoothTimelineP = useSpring(rawTimelineP, {
@@ -209,7 +212,7 @@ export function AboutBook({
         const ar = Math.abs(rel);
         li.style.visibility = ar > 2.7 ? "hidden" : "visible";
         li.style.opacity = Math.max(0, 1 - ar * 0.5).toFixed(3);
-        li.style.transform = `translateY(calc(-50% + ${(rel * 34).toFixed(1)}px)) rotateX(${(
+        li.style.transform = `translateY(calc(-50% + ${(rel * tlJobSpacingRef.current).toFixed(1)}px)) rotateX(${(
           -rel * 24
         ).toFixed(1)}deg) translateZ(90px)`;
         li.classList.toggle("is-active", ar < 0.5);
@@ -274,6 +277,19 @@ export function AboutBook({
             : { w, h, top },
         );
       }
+
+      // Space the wheel by the tallest row so two-line titles never overlap.
+      let tallest = 0;
+      for (const li of tlJobRefs.current) {
+        if (li) tallest = Math.max(tallest, li.offsetHeight);
+      }
+      if (tallest > 0) {
+        tlJobSpacingRef.current = Math.min(
+          120,
+          Math.max(44, Math.round(tallest * 1.08) + 12),
+        );
+      }
+
       sizeTimeline();
       updateTimeline(true);
     };
@@ -281,8 +297,11 @@ export function AboutBook({
     measure();
     const ro = new ResizeObserver(() => measure());
     ro.observe(shell);
+    for (const li of tlJobRefs.current) {
+      if (li) ro.observe(li);
+    }
     return () => ro.disconnect();
-  }, [sizeTimeline, updateTimeline]);
+  }, [sizeTimeline, updateTimeline, EXPERIENCE]);
 
   const finishExit = useCallback(() => {
     if (exitDoneRef.current) return;
