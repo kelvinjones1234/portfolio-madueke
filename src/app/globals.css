@@ -1408,7 +1408,8 @@ a {
 .book-section.bio {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 28px;
+  counter-reset: bio-note;
 }
 
 .bio-head {
@@ -1419,19 +1420,68 @@ a {
   flex-wrap: wrap;
 }
 
+/* Artistic, heavy editorial type: title -> statement -> numbered notes -> closing line. */
 .bio h2 {
-  font-size: 18px;
-  line-height: 1.55;
-  font-weight: var(--font-regular);
-  letter-spacing: -0.015em;
-  color: var(--color-text-primary);
+  font-size: 19px;
+  line-height: 1.32;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--color-text-secondary);
 }
 
 .bio h2.bio-title {
-  font-size: clamp(36px, 4.5vw, 48px);
-  line-height: 1.05;
-  font-weight: var(--font-regular);
-  letter-spacing: -0.04em;
+  font-size: clamp(52px, 7vw, 84px);
+  line-height: 0.9;
+  font-weight: 800;
+  letter-spacing: -0.065em;
+  color: var(--color-text-primary);
+}
+
+.bio-head .mono {
+  padding: 5px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font-weight: 500;
+}
+
+.bio h2.bio-lead {
+  font-size: clamp(30px, 3.6vw, 46px);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  color: var(--color-text-primary);
+  padding-bottom: 8px;
+}
+
+.bio h2.bio-lead::first-line {
+  color: var(--color-terracotta);
+}
+
+.bio h2.bio-note {
+  counter-increment: bio-note;
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  column-gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-border);
+}
+
+.bio h2.bio-note::before {
+  content: counter(bio-note, decimal-leading-zero);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 2.4;
+  color: var(--color-terracotta);
+}
+
+.bio h2.bio-close {
+  margin-top: 6px;
+  font-size: clamp(26px, 3vw, 38px);
+  line-height: 1.02;
+  font-weight: 800;
+  letter-spacing: -0.05em;
   color: var(--color-text-primary);
 }
 
@@ -1449,8 +1499,21 @@ a {
   padding-top: 4px;
 }
 
+.bio-links .link h3 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.bio-links .link h3.mono {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
 .engagement {
   font-size: 12px;
+  font-weight: 500;
   line-height: 1.6;
   color: var(--color-text-secondary);
 }
@@ -1468,9 +1531,10 @@ a {
 
 .timeline-label {
   grid-column: 1 / -1;
-  font-size: 32px;
-  font-weight: var(--font-regular);
-  letter-spacing: -0.035em;
+  font-size: clamp(36px, 4.5vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
   color: var(--color-text-primary);
   margin-bottom: 32px;
 }
@@ -1530,16 +1594,16 @@ a {
 }
 
 .timeline-job h2 {
-  font-size: clamp(28px, 4vw, 44px);
-  font-weight: var(--font-regular);
-  letter-spacing: -0.035em;
-  line-height: 1.05;
+  font-size: clamp(30px, 4.4vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1;
   color: var(--color-text-primary);
 }
 
 .timeline-job h3 {
   font-size: 14px;
-  font-weight: var(--font-regular);
+  font-weight: 600;
   color: var(--color-text-secondary);
   margin-top: 6px;
   letter-spacing: -0.015em;
@@ -1597,6 +1661,10 @@ a {
   }
   .bio h2 {
     font-size: 17px;
+  }
+  .bio h2.bio-note {
+    grid-template-columns: 32px 1fr;
+    column-gap: 10px;
   }
   .timeline-sticky {
     grid-template-columns: 30px 52px 1fr;

@@ -40,6 +40,13 @@ const DASH_STEPS = 8;
 const BOOK_CLOSE_S = 0.9;
 const BOOK_CLOSE_EASE = [0.65, 0, 0.35, 1] as const;
 
+/** First paragraph = big statement, last = big closing line, the rest = numbered notes. */
+function bioParaClass(index: number, total: number): string {
+  if (index === 0) return "bio-lead";
+  if (index === total - 1) return "bio-close";
+  return "bio-note";
+}
+
 function PortraitArtwork({
   shortName,
   portraitUrl,
@@ -601,7 +608,9 @@ export function AboutBook({
                       </div>
 
                       {BRAND.bioParagraphs.slice(0, 2).map((para, i) => (
-                        <h2 key={i}>{para}</h2>
+                        <h2 key={i} className={bioParaClass(i, BRAND.bioParagraphs.length)}>
+                          {para}
+                        </h2>
                       ))}
 
                       {/* Studio illustration harmonized with DESIGN.md */}
@@ -650,7 +659,12 @@ export function AboutBook({
                       </svg>
 
                       {BRAND.bioParagraphs.slice(2).map((para, i) => (
-                        <h2 key={i + 2}>{para}</h2>
+                        <h2
+                          key={i + 2}
+                          className={bioParaClass(i + 2, BRAND.bioParagraphs.length)}
+                        >
+                          {para}
+                        </h2>
                       ))}
 
                       <div className="bio-links">
