@@ -170,7 +170,7 @@ function PortfolioShellInner() {
       // Desktop: flip the book shut, then glide back under the topmost card seamlessly.
       setAboutClosing(true);
       setBookOpen(false);
-      aboutCloseTimerRef.current = window.setTimeout(slideDown, 460);
+      aboutCloseTimerRef.current = window.setTimeout(slideDown, 980);
     } else {
       slideDown();
     }

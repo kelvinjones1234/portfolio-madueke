@@ -1315,8 +1315,8 @@ a {
   /* Flip the leaf past edge-on before toggling, so the cover's text/blobs can never
      bleed through (mirrored) onto the opened left page. */
   visibility: visible;
-  /* Closing: reappear once the leaf has swung back past edge-on (~0.25s). */
-  transition: visibility 0s linear 0.28s;
+  /* Closing: reappear once the leaf has swung back past edge-on (~0.45s of 0.9s). */
+  transition: visibility 0s linear 0.46s;
 }
 
 .book.is-open .book-cover {

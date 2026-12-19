@@ -36,6 +36,9 @@ const TL_SPAN = 1100;
 const ABOUT_SLIDE_S = 0.65;
 const ABOUT_EASE = [0.22, 1, 0.36, 1] as const;
 const DASH_STEPS = 8;
+// Closing the book: cover swings back from the left page to the right, slow and symmetric.
+const BOOK_CLOSE_S = 0.9;
+const BOOK_CLOSE_EASE = [0.65, 0, 0.35, 1] as const;
 
 function PortraitArtwork({
   shortName,
@@ -505,7 +508,7 @@ export function AboutBook({
                 reduceMotion || (!bookOpen && !isOpen)
                   ? { duration: 0 }
                   : !bookOpen
-                    ? { duration: 0.48, ease: [0.4, 0, 0.2, 1] }
+                    ? { duration: BOOK_CLOSE_S, ease: BOOK_CLOSE_EASE }
                     : { type: "spring", stiffness: 120, damping: 24, mass: 1.05 }
               }
             >
@@ -523,7 +526,7 @@ export function AboutBook({
                   reduceMotion || (!bookOpen && !isOpen)
                     ? { duration: 0 }
                     : !bookOpen
-                      ? { duration: 0.5, ease: [0.4, 0, 0.2, 1] }
+                      ? { duration: BOOK_CLOSE_S, ease: BOOK_CLOSE_EASE }
                       : { type: "spring", stiffness: 86, damping: 18, mass: 1.15 }
                 }
               >
