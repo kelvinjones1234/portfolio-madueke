@@ -11,6 +11,16 @@ export const ALLOWED_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "
 
 export const isBlobStorage = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 
+// Vercel functions run on a read-only filesystem (/var/task), so local disk is never an option there.
+export const isVercelRuntime = () => Boolean(process.env.VERCEL);
+
+const BLOB_SETUP_HINT =
+  "Uploads on Vercel need Vercel Blob. In your Vercel project, open Storage → Blob, create a store and connect it to this project (this sets BLOB_READ_WRITE_TOKEN), then redeploy.";
+
+function assertWritableStorage() {
+  if (isVercelRuntime() && !isBlobStorage()) throw new Error(BLOB_SETUP_HINT);
+}
+
 // Vercel serverless functions reject request bodies above ~4.5 MB.
 export const MAX_UPLOAD_BYTES = (isBlobStorage() ? 4 : 10) * 1024 * 1024;
 
@@ -39,6 +49,9 @@ export async function listAssets(): Promise<AssetInfo[]> {
     } while (cursor);
     return assets.sort((a, b) => b.modified.getTime() - a.modified.getTime());
   }
+
+  // No persistent local disk on Vercel: show an empty list instead of crashing the admin page.
+  if (isVercelRuntime()) return [];
 
   await fs.mkdir(UPLOADS_DIR, { recursive: true });
   const entries = await fs.readdir(UPLOADS_DIR, { withFileTypes: true });
@@ -72,6 +85,7 @@ function safeFileName(original: string): { name: string; ext: string } | null {
 }
 
 export async function saveAsset(file: File): Promise<AssetInfo> {
+  assertWritableStorage();
   if (file.size === 0) throw new Error("The file is empty.");
   if (file.size > MAX_UPLOAD_BYTES) {
     throw new Error(`File is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`);
@@ -102,6 +116,7 @@ export async function saveAsset(file: File): Promise<AssetInfo> {
 }
 
 export async function deleteAsset(name: string, url?: string): Promise<void> {
+  assertWritableStorage();
   // Only plain file names are accepted, so nothing outside the uploads area can be touched.
   if (!name || name !== path.basename(name) || name.startsWith(".")) {
     throw new Error("Invalid file name.");

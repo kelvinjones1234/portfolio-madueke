@@ -11,6 +11,7 @@ import {
   MAX_UPLOAD_BYTES,
   listAssets,
   isBlobStorage,
+  isVercelRuntime,
 } from "@/lib/assetStore";
 
 const kb = (n: number) =>
@@ -34,6 +35,11 @@ export default async function AssetsPage() {
         <p className="admin-note">
           {isBlobStorage() ? (
             <>Files are stored in Vercel Blob and shared by localhost and the live site.</>
+          ) : isVercelRuntime() ? (
+            <>
+              Uploads are disabled: this deployment has no <code>BLOB_READ_WRITE_TOKEN</code>.
+              Create a Blob store in your Vercel project (Storage → Blob) and redeploy.
+            </>
           ) : (
             <>
               Files are saved in <code>public/uploads/</code> (local only). Set{" "}
