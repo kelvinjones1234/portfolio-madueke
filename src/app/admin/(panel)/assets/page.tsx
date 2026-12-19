@@ -6,7 +6,12 @@ export const instant = false;
 import { ActionForm } from "@/app/admin/ActionForm";
 import { deleteAsset, uploadAsset } from "@/app/admin/actions";
 import { CopyUrlButton } from "@/app/admin/(panel)/assets/CopyUrlButton";
-import { ALLOWED_EXTENSIONS, MAX_UPLOAD_BYTES, listAssets } from "@/lib/assetStore";
+import {
+  ALLOWED_EXTENSIONS,
+  MAX_UPLOAD_BYTES,
+  listAssets,
+  isBlobStorage,
+} from "@/lib/assetStore";
 
 const kb = (n: number) =>
   n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
@@ -27,8 +32,16 @@ export default async function AssetsPage() {
       <div className="admin-page-header">
         <h1>Assets</h1>
         <p className="admin-note">
-          Files are saved in <code>public/uploads/</code> and served at{" "}
-          <code>/uploads/&lt;name&gt;</code>. Copy a URL into project slides, links, or the profile.
+          {isBlobStorage() ? (
+            <>Files are stored in Vercel Blob and shared by localhost and the live site.</>
+          ) : (
+            <>
+              Files are saved in <code>public/uploads/</code> (local only). Set{" "}
+              <code>BLOB_READ_WRITE_TOKEN</code> to store them in Vercel Blob so they also work
+              on the live site.
+            </>
+          )}{" "}
+          Copy a URL into project slides, links, or the profile.
         </p>
       </div>
 

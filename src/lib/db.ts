@@ -9,7 +9,12 @@ function createClient(): PrismaClient {
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set. Add it to .env.");
   }
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 10_000 }) });
+  // Serverless: every function instance opens its own pool, so keep it tiny to avoid
+  // exhausting the database's connection limit (a common cause of "falls back to stale data").
+  const max = process.env.VERCEL ? 1 : 10;
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString, max, connectionTimeoutMillis: 10_000 }),
+  });
 }
 
 export const prisma = globalForPrisma.prisma ?? createClient();

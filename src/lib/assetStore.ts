@@ -1,11 +1,18 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { del, list, put } from "@vercel/blob";
 import { UPLOADS_DIR } from "@/lib/contentStore";
 
-// Server-only: manages files in public/uploads, served at /uploads/<name>.
+// Server-only. Storage backend:
+// - BLOB_READ_WRITE_TOKEN set  -> Vercel Blob (works on Vercel and from localhost, shared by both)
+// - not set                    -> local disk in public/uploads (localhost only)
 
 export const ALLOWED_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "pdf"];
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+export const isBlobStorage = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+
+// Vercel serverless functions reject request bodies above ~4.5 MB.
+export const MAX_UPLOAD_BYTES = (isBlobStorage() ? 4 : 10) * 1024 * 1024;
 
 export interface AssetInfo {
   name: string;
@@ -15,6 +22,24 @@ export interface AssetInfo {
 }
 
 export async function listAssets(): Promise<AssetInfo[]> {
+  if (isBlobStorage()) {
+    const assets: AssetInfo[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await list({ prefix: "uploads/", cursor });
+      for (const b of page.blobs) {
+        assets.push({
+          name: b.pathname.replace(/^uploads\//, ""),
+          url: b.url,
+          bytes: b.size,
+          modified: b.uploadedAt,
+        });
+      }
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    return assets.sort((a, b) => b.modified.getTime() - a.modified.getTime());
+  }
+
   await fs.mkdir(UPLOADS_DIR, { recursive: true });
   const entries = await fs.readdir(UPLOADS_DIR, { withFileTypes: true });
   const assets = await Promise.all(
@@ -48,11 +73,23 @@ function safeFileName(original: string): { name: string; ext: string } | null {
 
 export async function saveAsset(file: File): Promise<AssetInfo> {
   if (file.size === 0) throw new Error("The file is empty.");
-  if (file.size > MAX_UPLOAD_BYTES) throw new Error("File is larger than 10 MB.");
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error(`File is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`);
+  }
   const safe = safeFileName(file.name);
   if (!safe) {
     throw new Error(`Only ${ALLOWED_EXTENSIONS.join(", ")} files are allowed.`);
   }
+
+  if (isBlobStorage()) {
+    const blob = await put(`uploads/${safe.name}`, file, {
+      access: "public",
+      addRandomSuffix: false,
+      contentType: file.type || undefined,
+    });
+    return { name: safe.name, url: blob.url, bytes: file.size, modified: new Date() };
+  }
+
   await fs.mkdir(UPLOADS_DIR, { recursive: true });
   const bytes = Buffer.from(await file.arrayBuffer());
   await fs.writeFile(path.join(UPLOADS_DIR, safe.name), bytes);
@@ -64,10 +101,21 @@ export async function saveAsset(file: File): Promise<AssetInfo> {
   };
 }
 
-export async function deleteAsset(name: string): Promise<void> {
-  // Only plain file names are accepted, so nothing outside UPLOADS_DIR can be touched.
+export async function deleteAsset(name: string, url?: string): Promise<void> {
+  // Only plain file names are accepted, so nothing outside the uploads area can be touched.
   if (!name || name !== path.basename(name) || name.startsWith(".")) {
     throw new Error("Invalid file name.");
   }
+
+  if (isBlobStorage()) {
+    // Resolve the blob URL from the store itself rather than trusting the client.
+    const { blobs } = await list({ prefix: `uploads/${name}` });
+    const match = blobs.find((b) => b.pathname === `uploads/${name}`);
+    const target = match?.url ?? url;
+    if (!target) throw new Error("File not found.");
+    await del(target);
+    return;
+  }
+
   await fs.unlink(path.join(UPLOADS_DIR, name));
 }
