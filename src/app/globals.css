@@ -803,6 +803,13 @@ a {
   overscroll-behavior-x: contain;
 }
 
+@media (min-width: 769px) {
+  .gallery-track {
+    padding-top: 60px;
+    padding-bottom: 72px;
+  }
+}
+
 .cabinet-layer.is-home .gallery-track {
   overflow-x: hidden;
   cursor: pointer;

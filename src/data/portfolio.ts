@@ -16,7 +16,6 @@ export interface ProjectCollaborator {
 export interface ProjectSlide {
   url: string;
   caption?: string;
-  layout?: "wide" | "portrait";
 }
 
 export interface PortfolioProject {

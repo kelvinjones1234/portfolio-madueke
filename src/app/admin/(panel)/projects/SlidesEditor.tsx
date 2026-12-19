@@ -8,7 +8,6 @@ interface EditableSlide {
   key: string;
   url: string;
   caption: string;
-  layout: "wide" | "portrait";
 }
 
 function toInitialEditable(slides: ProjectSlide[]): EditableSlide[] {
@@ -16,7 +15,6 @@ function toInitialEditable(slides: ProjectSlide[]): EditableSlide[] {
     key: `slide-init-${i}`,
     url: s.url,
     caption: s.caption ?? "",
-    layout: s.layout === "portrait" ? "portrait" : "wide",
   }));
 }
 
@@ -26,7 +24,6 @@ function serializeSlides(slides: EditableSlide[]): string {
       const url = s.url.trim();
       if (!url) return "";
       const caption = s.caption.replace(/\|/g, "/").trim();
-      if (s.layout === "portrait") return `${url} | ${caption} | portrait`;
       if (caption) return `${url} | ${caption}`;
       return url;
     })
@@ -108,7 +105,6 @@ export function SlidesEditor({
         key: nextKey(),
         url: res.url,
         caption: "",
-        layout: "wide",
       });
       addedLibrary.push({ name: res.name, url: res.url });
     }
@@ -123,12 +119,12 @@ export function SlidesEditor({
   };
 
   const addEmptyUrl = () => {
-    setSlides((prev) => [...prev, { key: nextKey(), url: "", caption: "", layout: "wide" }]);
+    setSlides((prev) => [...prev, { key: nextKey(), url: "", caption: "" }]);
   };
 
   const addExistingImage = (url: string) => {
     if (!url) return;
-    setSlides((prev) => [...prev, { key: nextKey(), url, caption: "", layout: "wide" }]);
+    setSlides((prev) => [...prev, { key: nextKey(), url, caption: "" }]);
   };
 
   const updateSlide = <K extends keyof EditableSlide>(
@@ -298,36 +294,17 @@ export function SlidesEditor({
                 </div>
 
                 <div className="admin-slide-fields">
-                  <div className="admin-slide-fields-row">
-                    <label className="admin-field">
-                      <span>Image URL</span>
-                      <input
-                        type="text"
-                        value={slide.url}
-                        onChange={(e) => updateSlide(idx, "url", e.target.value)}
-                        placeholder="/uploads/screenshot.png or https://…"
-                        className="admin-mono-input"
-                        required
-                      />
-                    </label>
-
-                    <label className="admin-field">
-                      <span>Frame layout</span>
-                      <select
-                        value={slide.layout}
-                        onChange={(e) =>
-                          updateSlide(
-                            idx,
-                            "layout",
-                            e.target.value === "portrait" ? "portrait" : "wide",
-                          )
-                        }
-                      >
-                        <option value="wide">Wide (landscape)</option>
-                        <option value="portrait">Portrait (mobile)</option>
-                      </select>
-                    </label>
-                  </div>
+                  <label className="admin-field">
+                    <span>Image URL</span>
+                    <input
+                      type="text"
+                      value={slide.url}
+                      onChange={(e) => updateSlide(idx, "url", e.target.value)}
+                      placeholder="/uploads/screenshot.png or https://…"
+                      className="admin-mono-input"
+                      required
+                    />
+                  </label>
 
                   <label className="admin-field">
                     <span>Caption (optional)</span>

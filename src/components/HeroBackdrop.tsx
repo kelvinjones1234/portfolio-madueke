@@ -229,14 +229,14 @@ export function HeroBackdrop({
             transition={{ type: "spring", stiffness: 420, damping: 28 }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            {/* <img
               src="/logo.svg"
               alt=""
               width={26}
               height={26}
               className="nav-brand-logo"
               draggable={false}
-            />
+            /> */}
             <span>{BRAND.name}</span>
           </motion.button>
 

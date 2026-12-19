@@ -88,19 +88,18 @@ function getLinks(fd: FormData, key: string, label: string): { label: string; hr
     });
 }
 
-/** One "/uploads/... | Optional caption | wide|portrait" per line. */
+/** One "/uploads/... | Optional caption" per line. Legacy third "wide|portrait" segments are ignored. */
 function getSlides(fd: FormData, key: string, label: string): ProjectSlide[] {
   return getText(fd, key)
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line, i) => {
-      const [rawUrl, rawCaption, rawLayout] = line.split("|").map((s) => s.trim());
+      const [rawUrl, rawCaption] = line.split("|").map((s) => s.trim());
       if (!rawUrl || !/^(https?:\/\/|\/)/.test(rawUrl)) {
         throw new Error(`${label} line ${i + 1}: URL must start with / or https://.`);
       }
-      const layout = rawLayout === "portrait" ? "portrait" : "wide";
-      const slide: ProjectSlide = { url: rawUrl, layout };
+      const slide: ProjectSlide = { url: rawUrl };
       if (rawCaption) slide.caption = rawCaption;
       return slide;
     });

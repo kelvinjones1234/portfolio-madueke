@@ -938,12 +938,6 @@ body:has(.admin-shell) {
   min-width: 0;
 }
 
-.admin-slide-fields-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(140px, 0.8fr);
-  gap: 10px;
-}
-
 .admin-slide-fields .admin-field {
   margin-bottom: 0;
 }
@@ -961,10 +955,6 @@ body:has(.admin-shell) {
   .admin-slide-preview {
     width: 100%;
     height: 140px;
-  }
-
-  .admin-slide-fields-row {
-    grid-template-columns: 1fr;
   }
 }
 

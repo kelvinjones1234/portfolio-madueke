@@ -19,7 +19,7 @@ import {
   useSpring,
   stagger,
 } from "framer-motion";
-import type { PortfolioProject } from "@/data/portfolio";
+import type { PortfolioProject, ProjectSlide } from "@/data/portfolio";
 import { usePortfolioContent } from "@/components/PortfolioContentContext";
 import {
   DESKTOP_SLANT_L,
@@ -119,55 +119,88 @@ function WalletConnectMark({
   );
 }
 
+function ImageSlideCard({
+  slide,
+  projectName,
+  index,
+}: {
+  slide: ProjectSlide;
+  projectName: string;
+  index: number;
+}) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [portrait, setPortrait] = useState(false);
+
+  const detectOrientation = useCallback(() => {
+    const img = imgRef.current;
+    if (!img || img.naturalWidth === 0 || img.naturalHeight === 0) return;
+    setPortrait(img.naturalHeight > img.naturalWidth);
+  }, []);
+
+  useEffect(() => {
+    if (imgRef.current?.complete) detectOrientation();
+  }, [detectOrientation]);
+
+  return (
+    <div
+      className={`gallery-frame ${portrait ? "frame-portrait" : "frame-wide"}`}
+      style={{ "--i": index } as React.CSSProperties}
+    >
+      <div
+        className="frame-inner"
+        style={{
+          background: "#141519",
+          position: "relative",
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          ref={imgRef}
+          src={slide.url}
+          alt={slide.caption || projectName}
+          draggable={false}
+          onLoad={detectOrientation}
+          style={{
+            width: "100%",
+            height: "auto",
+            flex: "0 0 auto",
+            display: "block",
+          }}
+        />
+        {slide.caption && (
+          <div
+            className="mono"
+            style={{
+              position: "absolute",
+              left: "12px",
+              bottom: "12px",
+              padding: "5px 10px",
+              borderRadius: "8px",
+              background: "rgba(18, 19, 24, 0.82)",
+              color: "#F2F0ED",
+              fontSize: "11px",
+              border: "1px solid rgba(255, 255, 255, 0.08)",
+            }}
+          >
+            {slide.caption}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ProjectSlides({ project }: { project: PortfolioProject }) {
   if (project.slides && project.slides.length > 0) {
     return (
       <>
         {project.slides.map((slide, idx) => (
-          <div
+          <ImageSlideCard
             key={`${slide.url}-${idx}`}
-            className={`gallery-frame ${slide.layout === "portrait" ? "frame-portrait" : "frame-wide"}`}
-            style={{ "--i": idx } as React.CSSProperties}
-          >
-            <div
-              className="frame-inner"
-              style={{
-                background: "#141519",
-                position: "relative",
-              }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={slide.url}
-                alt={slide.caption || project.name}
-                draggable={false}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                  display: "block",
-                }}
-              />
-              {slide.caption && (
-                <div
-                  className="mono"
-                  style={{
-                    position: "absolute",
-                    left: "12px",
-                    bottom: "12px",
-                    padding: "5px 10px",
-                    borderRadius: "8px",
-                    background: "rgba(18, 19, 24, 0.82)",
-                    color: "#F2F0ED",
-                    fontSize: "11px",
-                    border: "1px solid rgba(255, 255, 255, 0.08)",
-                  }}
-                >
-                  {slide.caption}
-                </div>
-              )}
-            </div>
-          </div>
+            slide={slide}
+            projectName={project.name}
+            index={idx}
+          />
         ))}
       </>
     );
