@@ -852,21 +852,6 @@ export function AboutBook({
                             <span aria-hidden="true">↗</span>
                           </motion.a>
                         )}
-                        <motion.button
-                          type="button"
-                          onClick={handleCopyEmail}
-                          className="link"
-                          whileHover={{ y: -1 }}
-                          whileTap={{ scale: 0.97 }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 420,
-                            damping: 26,
-                          }}
-                        >
-                          <h3 className="mono">{BRAND.email}</h3>
-                          <span>{copiedEmail ? "Copied ✓" : "Copy"}</span>
-                        </motion.button>
                       </div>
 
                       {BRAND.engagementTerms && (
@@ -952,7 +937,10 @@ export function AboutBook({
                     </div>
 
                     {EDUCATION.length > 0 && (
-                      <div className="book-section education" aria-label="Education">
+                      <div
+                        className="book-section education"
+                        aria-label="Education"
+                      >
                         <h2 className="timeline-label">Education</h2>
                         <ol className="education-list">
                           {EDUCATION.map((item, n) => (

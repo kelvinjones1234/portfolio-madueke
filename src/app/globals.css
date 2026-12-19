@@ -1536,6 +1536,10 @@ a {
   padding-top: 4px;
 }
 
+.bio-links .link {
+  border: none;
+}
+
 .bio-links .link h3 {
   font-size: 16px;
   font-weight: 700;
