@@ -222,7 +222,7 @@ a {
 }
 
 /* ==========================================================================
-   1. HOME BACKDROP
+1. HOME BACKDROP
    ========================================================================== */
 .home-backdrop {
   position: fixed;
@@ -492,7 +492,7 @@ a {
 }
 
 /* ==========================================================================
-   2. UNIFIED FILING-CABINET STACK
+2. UNIFIED FILING-CABINET STACK
    ========================================================================== */
 .cabinet-layer {
   position: fixed;
@@ -561,9 +561,9 @@ a {
 }
 
 /*
- * The die-cut outline. Quadratic fillets meet the slanted tab edges
- * tangentially: the --gt-u* variables are unit vectors along the diagonals
- * (set by the controller), so each fillet starts exactly on the slope.
+- The die-cut outline. Quadratic fillets meet the slanted tab edges
+- tangentially: the --gt-u* variables are unit vectors along the diagonals
+- (set by the controller), so each fillet starts exactly on the slope.
  */
 .folder-sheet,
 .folder-sheet::after {
@@ -1141,75 +1141,55 @@ a {
 }
 
 /* ==========================================================================
-   3. ABOUT SHEET SHELL & 3D FLIP-BOOK
+3. ABOUT SHEET SHELL & 3D FLIP-BOOK
    ========================================================================== */
+/*
+- The About card lives directly beneath the cabinet (z 15 < 20) on every
+- viewport, so it rises from and tucks cleanly back under the topmost stacked
+- card. Framer Motion owns the `y` transform exclusively (no CSS transitions),
+- keeping open/close locked frame-for-frame with FolderCabinet.
+ */
 .about-overlay {
   position: fixed;
   inset: 0;
   height: 100dvh;
-  /* Desktop: always below the cabinet (z 20) so docked card tabs stay visible. */
   z-index: 15;
-  background-color: var(--color-background);
   overflow: hidden;
+  pointer-events: none;
   visibility: hidden;
-  transition: visibility 0s linear 0.65s;
-  will-change: opacity, transform;
 }
 
-.about-overlay.is-open {
+.about-overlay.is-shown {
   visibility: visible;
-  transition: visibility 0s;
 }
 
 .about-slide {
   position: absolute;
   inset: 0;
+  height: 100dvh;
+  background-color: transparent;
+  pointer-events: none;
+  will-change: transform;
+  contain: layout style;
 }
 
-/* Mobile: About slides up from beneath the stacked cards (z 15 < cabinet 20). */
+.about-overlay.is-open .about-slide {
+  pointer-events: auto;
+}
+
+/* Close requested (desktop book may still be flipping shut): no interaction. */
+.about-overlay.is-open.is-closing .about-slide {
+  pointer-events: none;
+}
+
 @media (max-width: 768px) {
   .about-overlay {
-    z-index: 15;
-    background-color: transparent;
     overflow: visible;
-    visibility: visible;
-    transition: none;
-    will-change: auto;
-  }
-  .about-overlay.is-open {
-    z-index: 15;
-    transition: none;
-  }
-  .about-slide {
-    height: 100dvh;
-    transform: translate3d(0, var(--about-from, 100dvh), 0);
-    visibility: hidden;
-    pointer-events: none;
-    opacity: 1;
-    will-change: transform;
-    transition:
-      transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-      visibility 0s linear 0.65s;
-  }
-  .about-overlay.is-open .about-slide {
-    transform: translate3d(0, 0, 0);
-    visibility: visible;
-    pointer-events: auto;
-    transition:
-      transform 0.75s cubic-bezier(0.22, 1, 0.36, 1),
-      visibility 0s linear 0s;
   }
   .book-scroll {
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-  }
-}
-
-@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
-  .about-slide,
-  .about-overlay.is-open .about-slide {
-    transition: none;
   }
 }
 
@@ -1603,7 +1583,7 @@ a {
 }
 
 /* ==========================================================================
-   4. CONTACT POPOVER
+4. CONTACT POPOVER
    ========================================================================== */
 .scrim {
   position: fixed;
@@ -1851,7 +1831,7 @@ a {
 }
 
 /* ==========================================================================
-   5. REDUCED MOTION
+5. REDUCED MOTION
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
   *,
