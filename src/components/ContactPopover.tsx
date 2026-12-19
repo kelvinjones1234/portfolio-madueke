@@ -146,7 +146,7 @@ export function ContactPopover({ isOpen, onClose }: ContactPopoverProps) {
               scale: { type: "spring", stiffness: 150, damping: 21, mass: 0.95 },
             }}
           >
-            <motion.div layout="position" className="popover-status-row">
+            <div className="popover-status-row">
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 {customStatus ? (
                   <span className="popover-custom-status">{customStatus}</span>
@@ -181,7 +181,7 @@ export function ContactPopover({ isOpen, onClose }: ContactPopoverProps) {
               >
                 ×
               </button>
-            </motion.div>
+            </div>
 
             <motion.div
               key="main"
