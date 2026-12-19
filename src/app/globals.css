@@ -1146,10 +1146,57 @@ a {
 .about-overlay {
   position: fixed;
   inset: 0;
+  height: 100dvh;
   z-index: 100;
   background-color: var(--color-background);
   overflow: hidden;
   will-change: opacity, transform;
+}
+
+.about-slide {
+  position: absolute;
+  inset: 0;
+}
+
+/* Mobile: About slides up from beneath the stacked cards (z 15 < cabinet 20). */
+@media (max-width: 768px) {
+  .about-overlay {
+    z-index: 15;
+    background-color: transparent;
+    overflow: visible;
+    will-change: auto;
+  }
+  .about-slide {
+    height: 100dvh;
+    transform: translate3d(0, var(--about-from, 100dvh), 0);
+    visibility: hidden;
+    pointer-events: none;
+    opacity: 1;
+    will-change: transform;
+    transition:
+      transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.65s;
+  }
+  .about-overlay.is-open .about-slide {
+    transform: translate3d(0, 0, 0);
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      transform 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
+  }
+  .book-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+  .about-slide,
+  .about-overlay.is-open .about-slide {
+    transition: none;
+  }
 }
 
 .about-close-btn {

@@ -43,6 +43,8 @@ function PortfolioShellInner() {
   const [prevActiveIndex, setPrevActiveIndex] = useState<number | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutTransit, setAboutTransit] = useState(false);
+  const aboutTransitTimerRef = useRef<number>(0);
   const [aboutSession, setAboutSession] = useState(0);
   const [bookOpen, setBookOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
@@ -92,11 +94,18 @@ function PortfolioShellInner() {
     flashTimerRef.current = window.setTimeout(() => setFlashedKey(null), 160);
   }, []);
 
+  const markAboutTransit = useCallback(() => {
+    window.clearTimeout(aboutTransitTimerRef.current);
+    setAboutTransit(true);
+    aboutTransitTimerRef.current = window.setTimeout(() => setAboutTransit(false), 900);
+  }, []);
+
   const openProject = useCallback(
     (idx: number) => {
       lockHoverBriefly();
       setContactOpen(false);
       if (aboutOpen || bookOpen) {
+        if (aboutOpen) markAboutTransit();
         setAboutOpen(false);
         scheduleBookReset();
       }
@@ -110,7 +119,7 @@ function PortfolioShellInner() {
         document.activeElement.blur();
       }
     },
-    [aboutOpen, activeIndex, bookOpen, lockHoverBriefly, scheduleBookReset]
+    [aboutOpen, activeIndex, bookOpen, lockHoverBriefly, markAboutTransit, scheduleBookReset]
   );
 
   const closeProject = useCallback(() => {
@@ -141,16 +150,18 @@ function PortfolioShellInner() {
     cancelBookReset();
     setContactOpen(false);
     if (!aboutOpen) {
+      markAboutTransit();
       setBookOpen(false);
       setAboutSession((s) => s + 1);
       setAboutOpen(true);
     }
-  }, [aboutOpen, cancelBookReset]);
+  }, [aboutOpen, cancelBookReset, markAboutTransit]);
 
   const closeAbout = useCallback(() => {
+    markAboutTransit();
     setAboutOpen(false);
     scheduleBookReset();
-  }, [scheduleBookReset]);
+  }, [scheduleBookReset, markAboutTransit]);
 
   const handleOpenBook = useCallback(() => {
     setBookOpen(true);
@@ -217,6 +228,7 @@ function PortfolioShellInner() {
       window.clearTimeout(bootTimer);
       window.clearTimeout(flashTimerRef.current);
       window.clearTimeout(bookResetTimerRef.current);
+      window.clearTimeout(aboutTransitTimerRef.current);
     };
   }, []);
 
@@ -306,7 +318,7 @@ function PortfolioShellInner() {
   return (
     <MotionConfig reducedMotion="user">
       <HeroBackdrop
-        isDimmed={isFolderOpen}
+        isDimmed={isFolderOpen || (aboutOpen && !isDesktop)}
         isContactOpen={contactOpen}
         heroPhase={effectiveHeroPhase}
         peekingTopPx={peekingTopPx}
@@ -329,6 +341,8 @@ function PortfolioShellInner() {
         booted={effectiveBooted}
         isResizing={isResizing}
         reduceMotion={reduceMotion}
+        aboutOpen={aboutOpen}
+        aboutTransit={aboutTransit}
         flashedKey={flashedKey}
         heroBottom={heroBottomPx}
         onOpenProject={openProject}
@@ -342,6 +356,7 @@ function PortfolioShellInner() {
         sessionKey={aboutSession}
         bookOpen={bookOpen}
         reduceMotion={reduceMotion}
+        stackTopPx={stackTopPx}
         onOpenBook={handleOpenBook}
         onClose={closeAbout}
         onBookIntro={handleBookIntro}

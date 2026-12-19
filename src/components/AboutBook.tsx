@@ -12,6 +12,7 @@ interface AboutBookProps {
   sessionKey: number;
   bookOpen: boolean;
   reduceMotion: boolean;
+  stackTopPx?: number | null;
   onOpenBook: () => void;
   onClose: () => void;
   onBookIntro: () => void;
@@ -57,6 +58,7 @@ export function AboutBook({
   sessionKey,
   bookOpen,
   reduceMotion,
+  stackTopPx = null,
   onOpenBook,
   onClose,
   onBookIntro,
@@ -210,7 +212,7 @@ export function AboutBook({
       if (bookScrollRef.current) bookScrollRef.current.scrollTop = 0;
       coverTiltX.jump(0);
       coverTiltY.jump(0);
-    }, 450);
+    }, 700);
     return () => window.clearTimeout(t);
   }, [isOpen, sessionKey, reduceMotion, onOpenBook, sizeTimeline, updateTimeline, coverTiltX, coverTiltY]);
 
@@ -263,6 +265,7 @@ export function AboutBook({
     coverTiltY.set(0);
   };
 
+  const isMobileSlide = shellSize ? shellSize.w <= 768 : false;
   const isDesktopBook = shellSize ? shellSize.w > 820 : true;
 
   return (
@@ -273,14 +276,20 @@ export function AboutBook({
       aria-modal="true"
       aria-labelledby="aboutHeading"
       aria-hidden={!isOpen}
-      style={{ pointerEvents: isOpen ? "auto" : "none" }}
+      style={
+        {
+          pointerEvents: isOpen && !isMobileSlide ? "auto" : "none",
+          // Closed rest position: tucked just under the topmost stacked card.
+          "--about-from": stackTopPx !== null ? `${stackTopPx + 56}px` : "100dvh",
+        } as React.CSSProperties
+      }
       initial={false}
       animate={{
-        opacity: isOpen ? 1 : 0,
-        y: isOpen ? 0 : 42,
+        opacity: isOpen || isMobileSlide ? 1 : 0,
+        y: isOpen || isMobileSlide ? 0 : 42,
       }}
       transition={
-        reduceMotion
+        reduceMotion || isMobileSlide
           ? { duration: 0 }
           : {
               opacity: { duration: 0.28, ease: "easeOut" },
@@ -288,7 +297,15 @@ export function AboutBook({
             }
       }
     >
-      <div ref={shellRef} style={{ position: "absolute", inset: 0 }}>
+      <div
+        ref={shellRef}
+        className="about-slide"
+        onTransitionEnd={(e) => {
+          if (e.target === e.currentTarget && e.propertyName === "transform" && !isOpen) {
+            if (bookScrollRef.current) bookScrollRef.current.scrollTop = 0;
+          }
+        }}
+      >
         <div
           className="diecut-svg-layer"
           style={{ "--fill": "#222329", "--stroke": "#414149" } as React.CSSProperties}

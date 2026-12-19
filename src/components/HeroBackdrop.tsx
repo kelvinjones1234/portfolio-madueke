@@ -206,8 +206,8 @@ export function HeroBackdrop({
         className={`home-backdrop${isDimmed ? " is-dimmed" : ""}`}
         animate={{
           opacity: isDimmed ? 0 : 1,
-          scale: isDimmed ? 0.982 : 1,
-          y: isDimmed ? -10 : 0,
+          scale: isDimmed ? 0.985 : 1,
+          y: isDimmed ? -8 : 0,
         }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
         onAnimationComplete={measureLayout}
